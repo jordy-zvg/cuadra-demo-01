@@ -205,7 +205,11 @@ describe("login del portal (servidor)", () => {
     expect(landing.statusCode).toBe(200);
     expect(landing.body).toContain('href="/login?entrar"');
     expect(landing.body).toContain('href="/login?registro"');
-    expect(landing.body).not.toMatch(/demo|demostración|datos de prueba/i);
+    // Decisión 7-dic-2026: la landing enseña antes de pedir cuenta (tienda de ejemplo y demo en vivo) y
+    // dice que ese dinero es simulado.
+    expect(landing.body).toContain('href="/login?probar"');
+    expect(landing.body).toContain('href="/login?probar&amp;next=%2Fpanel"');
+    expect(landing.body).toMatch(/dinero simulado/);
     const login = await server.inject({ url: "/login" });
     expect(login.statusCode).toBe(200);
     // En la entrada, arriba a la izquierda va una casita que regresa a la página principal.
@@ -339,9 +343,12 @@ describe("login del portal (servidor)", () => {
     expect(page).not.toContain("hash:");
   });
 
-  it("el panel ya no dice «simulado» y firma permisos en /permiso", async () => {
+  it("el panel dice «dinero simulado» solo en tiendas simuladas, no dice «mandato» y firma permisos en /permiso", async () => {
     const panel = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-    expect(panel).not.toMatch(/simulad|simular|mandato/i);
+    expect(panel).not.toMatch(/mandato/i);
+    // Decisión 7-dic-2026 (antes no decía «simulado» en ningún caso): la insignia depende del modo.
+    expect(panel).toContain('live ? "CoDi en vivo con pey" : "Modo demostración · dinero simulado"');
+    expect(panel.match(/simulad/gi)).toHaveLength(1);
     expect(panel).toContain('href="/permiso"');
   });
 });

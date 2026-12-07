@@ -9,6 +9,12 @@
 <meta property="og:description" content="La libreta de fiado en tu celular, para los negocios de barrio.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
+<meta property="og:url" content="https://api-production-3d19d021.up.railway.app/">
+<meta property="og:image" content="https://api-production-3d19d021.up.railway.app/assets/landing/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cuadra: fía, cobra y paga sin perder la cuenta. Pantalla «¡Pagado!» de un cobro por CoDi.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FAF8F2">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="/logo.svg?v=id2" type="image/svg+xml">
@@ -270,6 +276,8 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+.try-line{margin:14px 0 0;max-width:34rem;color:var(--ink-2);font-size:15px;line-height:1.5}
+.try-line a{color:var(--link, inherit);font-weight:600}
 </style>
 </head>
 <body>
@@ -282,8 +290,9 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
       <a href="#como-funciona">Cómo funciona</a>
       <a href="#seguridad">Seguridad</a>
       <a href="#preguntas">Preguntas</a>
+      <a href="/login?entrar">Entrar</a>
     </nav>
-    <a class="btn btn-primary" href="/login?entrar">Entrar</a>
+    <a class="btn btn-primary" href="/login?probar">Probar</a>
   </div>
 </header>
 
@@ -296,10 +305,12 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
         <h1 id="titulo">Fía, cobra y paga <span class="hl">sin perder la&nbsp;cuenta.</span></h1>
         <p class="lead">Anota como lo dices, cobra desde la app del banco de tu cliente y paga a tus proveedores solo con tu aprobación.</p>
         <div class="actions">
-          <a class="btn btn-primary" href="/login?entrar">Entrar
+          <a class="btn btn-primary" href="/login?probar">Probar la tienda de ejemplo
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></a>
-          <a class="btn btn-ghost" href="/login?registro">Crear mi cuenta</a>
+          <a class="btn btn-ghost" href="/login?probar&amp;next=%2Fpanel">Ver la demo en vivo</a>
         </div>
+        <p class="try-line">Sin registrarte ni WhatsApp: una tienda de prueba con dinero simulado. Cobros CoDi a través de <b>pey</b>.
+          ¿Ya tienes cuenta? <a href="/login?entrar">Entra</a> o <a href="/login?registro">crea la tuya</a>.</p>
         <ul class="trustrow" aria-label="Lo básico">
           <li><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-check_circle"/></svg>Cuadra nunca guarda tu dinero</li>
           <li><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-check_circle"/></svg>Sin terminal ni tarjeta</li>
@@ -308,8 +319,8 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
       </div>
       <div class="visual">
         <span class="shape" aria-hidden="true"></span>
-        <div class="device"><img src="/assets/landing/inicio.webp" width="390" height="844" fetchpriority="high" alt="Inicio de Cuadra: «Hola, Mari. Te deben en total $265, 2 clientes te deben», con los botones Anotar fiado, Cobrar, ¿Quién me debe?, Pagar a proveedor y Decirlo con mi voz."></div>
-        <div class="float f1" aria-hidden="true"><span class="dot ok"><svg class="ico"><use href="/assets/icons.svg#i-check_circle"/></svg></span><span><b>Doña Lupe te pagó $185</b><span>Por CoDi · queda en ceros</span></span></div>
+        <div class="device"><img src="/assets/landing/inicio.webp" width="390" height="844" fetchpriority="high" alt="Inicio de Cuadra: «Hola, Mari. Te deben $265, 2 clientes te deben», con los botones Anotar fiado, Cobrar, Pagar a proveedor, Agregar cliente, Decirlo con mi voz y la caja «O escríbelo como en WhatsApp»."></div>
+        <div class="float f1" aria-hidden="true"><span class="dot ok"><svg class="ico"><use href="/assets/icons.svg#i-check_circle"/></svg></span><span><b>Doña Lupe te pagó $185</b><span>Por CoDi · se anotó solo</span></span></div>
         <div class="float f2" aria-hidden="true"><span class="dot note"><svg class="ico"><use href="/assets/icons.svg#i-edit_note"/></svg></span><span><b>Listo, anotado</b><span>Beto te debe $80</span></span></div>
       </div>
     </div>
@@ -342,39 +353,13 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
         </li>
         <li class="step">
           <div class="txt"><span class="num" aria-hidden="true">2</span><h3>Cobra por CoDi</h3><p>Le mandas el cobro a la app de su banco o te escanea tu QR. Cuando lo acepta, el dinero llega a tu cuenta.</p></div>
-          <div class="stage"><div class="device"><img src="/assets/landing/cobrar.webp" width="390" height="844" loading="lazy" alt="Pantalla «¿Cómo le cobras a Beto Ramírez? Te debe $80», con las opciones Mandarle el cobro a su celular y Mostrarle un código QR aquí."></div></div>
+          <div class="stage"><div class="device"><img src="/assets/landing/cobrar.webp" width="390" height="844" loading="lazy" alt="Pantalla «¿Cómo le cobras a Beto Ramírez? Te debe $80», con las opciones Mandarle el cobro a su celular, Mostrarle un código QR aquí y Ya me pagó en efectivo."></div></div>
         </li>
         <li class="step">
           <div class="txt"><span class="num" aria-hidden="true">3</span><h3>Los pagos se anotan solos</h3><p>Cuando te pagan por CoDi, Cuadra baja la cuenta de ese cliente. Si no sabe de quién es un pago, no adivina: lo deja aparte para que tú lo revises.</p></div>
-          <div class="stage"><div class="device"><img src="/assets/landing/deben.webp" width="390" height="844" loading="lazy" alt="Pantalla «¿Quién me debe?» con la lista de clientes y lo que debe cada uno."></div></div>
+          <div class="stage"><div class="device"><img src="/assets/landing/pagado.webp" width="390" height="844" loading="lazy" alt="Pantalla «¡Pagado! $80. Beto Ramírez te pagó por CoDi. Ya no te debe nada», con los botones Cobrarle a alguien más y Volver al inicio."></div></div>
         </li>
       </ol>
-    </div>
-  </section>
-
-  <!-- Funciones -->
-  <section class="sec" id="funciones" aria-labelledby="t-funciones">
-    <div class="wrap">
-      <p class="eyebrow">Todo en un lugar</p>
-      <h2 id="t-funciones">Tu negocio, <span class="hl">en una libreta que sí cuadra.</span></h2>
-      <ul class="bento">
-        <li class="card wide">
-          <div>
-            <span class="circ"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-forum"/></svg></span>
-            <h3>Fiado con botones, con tu voz o por WhatsApp</h3>
-            <p>Usa los botones, díctalo en la app o escríbelo por WhatsApp. Cuadra te pregunta «¿Está bien así?» y solo anota cuando tú confirmas.</p>
-          </div>
-          <div class="chat" aria-hidden="true">
-            <div class="bubble me">Doña Lupe se llevó $60</div>
-            <div class="bubble cu"><small><img src="/logo.svg" alt="">Cuadra dice:</small>Anoto $60.00 de fiado a Doña Lupe. ¿Confirmas?
-              <div class="chips"><span class="yes">Sí, anotar</span><span class="no">No, cancelar</span></div></div>
-          </div>
-        </li>
-        <li class="card"><span class="circ"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-qr_code_scanner"/></svg></span><h3>Cobra por CoDi o QR</h3><p>Si tu cliente aceptó recibir mensajes, le llega el cobro al celular. Si está en la tienda, escanea tu QR.</p></li>
-        <li class="card gold"><span class="circ"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-event_repeat"/></svg></span><h3>Tandas sin pozo</h3><p>Cada aportación va directo a la cuenta de quien le toca, y Cuadra te dice quién falta.</p></li>
-        <li class="card"><span class="circ"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-local_shipping"/></svg></span><h3>Proveedores, con tu aprobación</h3><p>Solo le pagas a los proveedores de tu lista. Cada pago lo apruebas tú, o lo cubre un permiso con topes que ya firmaste.</p></li>
-        <li class="card"><span class="circ"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-text_increase"/></svg></span><h3>Letra grande y «Lo que debo»</h3><p>Agranda la letra con un toque y ve lo que tú debes en otras tiendas.</p></li>
-      </ul>
     </div>
   </section>
 
@@ -426,11 +411,11 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
       <div class="cta-box">
         <img src="/logo.svg" alt="" width="72" height="72">
         <h2 id="t-cta">Tu libreta, siempre cuadrada.</h2>
-        <p>Entra con tu celular y tu NIP. Si es tu primera vez, crea tu cuenta en un momento.</p>
+        <p>Pruébala ahora con una tienda de ejemplo, o entra con tu celular y tu NIP.</p>
         <div class="actions">
-          <a class="btn btn-white" href="/login?entrar">Entrar
+          <a class="btn btn-white" href="/login?probar">Probar la tienda de ejemplo
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></a>
-          <a class="btn btn-onband" href="/login?registro">Crear mi cuenta</a>
+          <a class="btn btn-onband" href="/login?entrar">Entrar</a>
         </div>
       </div>
     </div>

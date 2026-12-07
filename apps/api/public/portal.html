@@ -1424,7 +1424,7 @@ SCREENS.bienvenida = () => {
 
 // Tienda de ejemplo: una tienda simulada nueva, sin registro ni WhatsApp (nunca dinero real). La cuenta
 // no se recuerda en este teléfono: al salir se vuelve a la bienvenida.
-async function probar() {
+async function probar(next = null) {
   app.innerHTML = `<div class="wait"><div class="spin"></div>Abriendo la tienda de ejemplo…</div>`;
   try {
     const r = await authPost("/api/auth/demo", {});
@@ -1432,11 +1432,12 @@ async function probar() {
       app.innerHTML = `<h1>Un momento</h1><p class="lead">${esc(r.error || "No pudimos abrir la tienda de ejemplo.")}</p>
         <button class="go btn btn--block" type="button" id="again">${ic("refresh")}Intentar otra vez</button>
         <button class="link" type="button" data-nav="bienvenida">Regresar</button>`;
-      $("#again").onclick = probar;
+      $("#again").onclick = () => probar(next);
       return;
     }
     store.set("cuadra.cuenta", "");
     me = r.account; history_.length = 0;
+    if (next) { location.href = next; return; }
     home();
   } catch { offline(probar); }
 }
@@ -1591,7 +1592,12 @@ async function start() {
     const q = new URLSearchParams(location.search);
     const rem = remembered();
     // /login?probar (botón de la landing): directo a la tienda de ejemplo.
-    if (q.has("probar")) { history.replaceState(history.state, "", location.pathname); history_.length = 0; return probar(); }
+    if (q.has("probar")) {
+      // «Ver la demo en vivo» de la landing: después de abrir la tienda va al panel (solo rutas propias).
+      const nx = q.get("next");
+      history.replaceState(history.state, "", location.pathname); history_.length = 0;
+      return probar(nx === "/panel" ? nx : null);
+    }
     if (q.has("registro") || (q.has("entrar") && !(rem && !rem.llave))) {
       history.replaceState(history.state, "", location.pathname);
       history_.length = 0; go("bienvenida", null, false);
