@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#FAF8F2">
+<meta name="theme-color" content="#F2F4FA">
 <title>Tu cobro · Cuadra</title>
-<link rel="icon" href="/logo.svg?v=id2" type="image/svg+xml">
+<link rel="icon" href="/logo.svg?v=id3" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/cuadra.css">
 <style>
 /* Cobro que recibe el cliente (identidad 2.0). Página pública de solo lectura: el cliente la abre desde
@@ -24,10 +24,10 @@ main{max-width:30rem;margin:0 auto;padding:20px 16px 32px;display:flex;flex-dire
 .ref{margin:0;color:var(--ink-2);font-size:15px;font-variant-numeric:tabular-nums}
 .pay{border-radius:24px;background:var(--c-deep);color:#FFFFFF;padding:20px 22px;display:flex;flex-direction:column;gap:10px}
 .pay h2{margin:0;font-size:19px;font-weight:700;color:#FFFFFF}
-.pay p{margin:0;color:#DDF2EA;font-size:16px}
+.pay p{margin:0;color:#DCE4FF;font-size:16px}
 .pay-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.chip-t{padding:4px 11px;border-radius:999px;background:rgba(233,211,174,.16);color:#E9D3AE;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.steps{margin:4px 0 0;padding:0 0 0 1.2em;color:#DDF2EA;font-size:15px}
+.chip-t{padding:4px 11px;border-radius:999px;background:rgba(255,201,60,.18);color:#FFC93C;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps{margin:4px 0 0;padding:0 0 0 1.2em;color:#DCE4FF;font-size:15px}
 .steps li{margin:2px 0}
 .state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:22px 18px}
 .state .ico{width:56px;height:56px}
@@ -63,7 +63,7 @@ let timer = null, c = null;
 function head(v) {
   // La frase cambia con el estado: después de pagar ya no "va en" ese monto.
   const lead = v.status === "paid" ? "pagaste" : v.status === "open" ? "tu cuenta va en" : "este cobro era de";
-  return `<div class="top"><img src="/logo.svg?v=id2" alt="Cuadra"><span>Cobro de <b>${esc(v.store)}</b></span></div>
+  return `<div class="top"><img src="/logo.svg?v=id3" alt="Cuadra"><span>Cobro de <b>${esc(v.store)}</b></span></div>
   <section class="card" aria-label="${esc(v.who)}, ${lead} ${esc(mxn(v.amount))}">
     <p class="who">${esc(v.who)}, ${lead}</p>
     <div class="v money money--big">${esc(mxn(v.amount))}</div>
@@ -104,7 +104,7 @@ async function load(first) {
     const r = await fetch(`/api/cobro/${encodeURIComponent(token)}`, { cache: "no-store" });
     if (r.status === 404) {
       clearInterval(timer);
-      app.innerHTML = `<div class="top"><img src="/logo.svg?v=id2" alt="Cuadra"><span>Cuadra</span></div>
+      app.innerHTML = `<div class="top"><img src="/logo.svg?v=id3" alt="Cuadra"><span>Cuadra</span></div>
         <section class="card state">${ic("help")}<h2>No encontramos este cobro</h2><p>Revisa que el enlace esté completo o pregúntale a la tienda.</p></section>${safe}`;
       return;
     }

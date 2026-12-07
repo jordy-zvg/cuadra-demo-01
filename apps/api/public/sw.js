@@ -1,7 +1,8 @@
 // Service worker del portal (/login). Solo guarda la "cáscara" de la página para que abra rápido
 // y sin internet muestre el aviso de conexión. NUNCA guarda /api/*: saldos, cobros y pagos
 // siempre se piden en vivo al servidor.
-const CACHE = "cuadra-portal-v27";
+const CACHE = "cuadra-portal-v28";
+// v28: identidad 3.0 «Cobalto y girasol» (Figtree, barra de abajo con palabras, «¡Pagado!» a pantalla completa).
 // v26: tienda de ejemplo, «¡Pagado!» a pantalla completa, Inicio vivo y caja «Escríbelo».
 // v25: pantalla de cobro con QR para el cliente (monto grande, cuenta regresiva y aviso de pagado).
 // v24: Inicio nuevo (tarjeta «Te deben» con lo que entró hoy, acciones grandes y quién te debe).
@@ -30,7 +31,7 @@ const CACHE = "cuadra-portal-v27";
 const SHELL = [
   "/login", "/logo.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
   "/assets/cuadra.css", "/assets/icons.svg", "/assets/red.js",
-  "/assets/fonts/bricolage-grotesque-latin-wght-normal.woff2", "/assets/fonts/noto-sans-latin-wght-normal.woff2",
+  "/assets/fonts/figtree-latin-wght-normal.woff2",
 ];
 
 self.addEventListener("install", (e) => {

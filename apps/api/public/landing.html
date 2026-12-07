@@ -15,47 +15,45 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Cuadra: fía, cobra y paga sin perder la cuenta. Pantalla «¡Pagado!» de un cobro por CoDi.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#FAF8F2">
+<meta name="theme-color" content="#F2F4FA">
 <meta name="color-scheme" content="light">
-<link rel="icon" href="/logo.svg?v=id2" type="image/svg+xml">
+<link rel="icon" href="/logo.svg?v=id3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/landing/inicio.webp" as="image" type="image/webp">
 <style>
-@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:200 800;font-display:swap;src:url("/assets/fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2")}
-@font-face{font-family:"Noto Sans";font-style:normal;font-weight:100 900;font-display:swap;src:url("/assets/fonts/noto-sans-latin-wght-normal.woff2") format("woff2")}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("/assets/fonts/figtree-latin-wght-normal.woff2") format("woff2")}
 
-/* Cuadra · landing (identidad 2.0, nov-2026). La hoja cuadriculada de la libreta: fondo de papel con
-   cuadrícula suave, el verde azulado de la marca y el dorado del logo solo como acento. Letra grande y una
-   sola acción principal: Entrar. */
+/* Cuadra · landing (identidad 3.0 «Cobalto y girasol», dic-2026): fondo liso, cobalto para la marca y las
+   acciones, girasol para lo principal. Letra grande y una sola acción principal: Entrar. */
 :root{
   color-scheme:light;
-  --bg:#FAF8F2;            /* papel */
-  --bg-soft:#F3F0E6;
+  --bg:#F2F4FA;            /* papel */
+  --bg-soft:#E9EDF7;
   --mint-surface:#FFFFFF;
-  --ink:#0B1F1E;
-  --ink-2:#3E4F4C;          /* 8.1:1 sobre papel */
-  --accent:#0F5A5E;         /* 7.5:1 sobre papel */
-  --accent-strong:#0A3236;
-  --deep:#0A3236;
-  --accent-soft:#DDF2EA;
-  --grid-line:rgba(15,90,94,.06);
-  --mint:#B4E9D9;
-  --gold:#B0874A;           /* solo decoración: íconos y líneas */
-  --gold-ink:#7A5520;       /* dorado para texto: 5.8:1 sobre --gold-soft */
-  --gold-soft:#F3EBDD;
-  --line:#D9E3DF;
-  --focus:#2D49A0;
-  --font-head:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --font-body:"Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ink:#0E1530;
+  --ink-2:#4A5270;          /* 8.1:1 sobre papel */
+  --accent:#1A3FD6;         /* 7.5:1 sobre papel */
+  --accent-strong:#14287F;
+  --deep:#14287F;
+  --accent-soft:#E6EBFF;
+  --grid-line:transparent;
+  --mint:#DCE4FF;
+  --gold:#FFC93C;           /* solo decoración: íconos y líneas */
+  --gold-ink:#6B4B00;       /* dorado para texto: 5.8:1 sobre --gold-soft */
+  --gold-soft:#FFF4D1;
+  --line:#DDE2EE;
+  --focus:#1A3FD6;
+  --font-head:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --wrap:1200px;
   --gutter:clamp(16px,4.5vw,48px);
   --r-xl:32px;--r-lg:24px;--r-md:16px;
-  --shadow-sm:0 1px 2px rgba(10,50,54,.06),0 2px 8px rgba(10,50,54,.06);
-  --shadow-lg:0 2px 6px rgba(10,50,54,.06),0 24px 48px -16px rgba(10,50,54,.22);
-  --shadow-xl:0 4px 10px rgba(10,50,54,.08),0 40px 80px -24px rgba(10,50,54,.38);
-  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23B4E9D9' stroke-opacity='.10' stroke-width='1.5'%3E%3Crect x='6' y='6' width='26' height='26' rx='7'/%3E%3Crect x='40' y='6' width='26' height='26' rx='7'/%3E%3Crect x='6' y='40' width='26' height='26' rx='7'/%3E%3Cpath d='M40 53h13a13 13 0 0 0 13-13'/%3E%3C/g%3E%3C/svg%3E");
+  --shadow-sm:0 1px 2px rgba(14,21,48,.06),0 2px 8px rgba(14,21,48,.06);
+  --shadow-lg:0 2px 6px rgba(14,21,48,.06),0 24px 48px -16px rgba(14,21,48,.22);
+  --shadow-xl:0 4px 10px rgba(14,21,48,.08),0 40px 80px -24px rgba(14,21,48,.38);
+  --pattern:none;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
@@ -78,7 +76,7 @@ a{color:var(--accent)}
   font-family:var(--font-head);font-weight:700;font-size:18px;line-height:1.2;text-decoration:none;border:2px solid transparent;
   transition:background-color .15s,color .15s,border-color .15s}
 .btn svg{width:22px;height:22px;fill:currentColor}
-.btn-primary{background:var(--accent);color:#fff;box-shadow:0 8px 20px -10px rgba(15,90,94,.65)}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 8px 20px -10px rgba(26,63,214,.65)}
 .btn-primary:hover{background:var(--accent-strong)}
 .btn-ghost{background:#fff;color:var(--accent-strong);border-color:#9DB9B6}
 .btn-ghost:hover{border-color:var(--accent);background:var(--accent-soft)}
@@ -181,7 +179,7 @@ a{color:var(--accent)}
 .chips .no{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
 
 /* Seguridad: banda oscura */
-.secure{position:relative;color:#fff;background:linear-gradient(160deg,#0A3236 0%,#0C4549 60%,#0F5A5E 100%)}
+.secure{position:relative;color:#fff;background:linear-gradient(160deg,#14287F 0%,#1736C0 60%,#1A3FD6 100%)}
 .secure::before{content:"";position:absolute;inset:0;background-image:var(--pattern);background-size:72px 72px;pointer-events:none}
 .secure .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(40px,6vw,96px);align-items:center}
 .secure .eyebrow{color:var(--mint)}
@@ -210,7 +208,7 @@ a{color:var(--accent)}
 .faq .a{padding:0 48px 22px 0;color:var(--ink-2)}
 
 /* Cierre */
-.cta-box{position:relative;overflow:hidden;border-radius:var(--r-xl);padding:clamp(48px,7vw,88px) clamp(24px,5vw,64px);text-align:center;color:#fff;background:linear-gradient(150deg,#0A3236 0%,#0C4549 60%,#0F5A5E 100%)}
+.cta-box{position:relative;overflow:hidden;border-radius:var(--r-xl);padding:clamp(48px,7vw,88px) clamp(24px,5vw,64px);text-align:center;color:#fff;background:linear-gradient(150deg,#14287F 0%,#1736C0 60%,#1A3FD6 100%)}
 .cta-box::before{content:"";position:absolute;inset:0;background-image:var(--pattern);background-size:72px 72px}
 .cta-box > *{position:relative}
 .cta-box img{width:72px;height:72px;margin:0 auto 24px}
@@ -319,7 +317,7 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
       </div>
       <div class="visual">
         <span class="shape" aria-hidden="true"></span>
-        <div class="device"><img src="/assets/landing/inicio.webp" width="390" height="844" fetchpriority="high" alt="Inicio de Cuadra: «Hola, Mari. Te deben $265, 2 clientes te deben», con los botones Anotar fiado, Cobrar, Pagar a proveedor, Agregar cliente, Decirlo con mi voz y la caja «O escríbelo como en WhatsApp»."></div>
+        <div class="device"><img src="/assets/landing/inicio.webp" width="390" height="844" fetchpriority="high" alt="Inicio de Cuadra: «Hola, Mari. Te deben $265, 2 clientes te deben», con los botones Anotar fiado, Cobrar, Pagar y Hablar, la lista de quién te debe y la barra de abajo con Inicio, Clientes, Avisos y Mi tienda."></div>
         <div class="float f1" aria-hidden="true"><span class="dot ok"><svg class="ico"><use href="/assets/icons.svg#i-check_circle"/></svg></span><span><b>Doña Lupe te pagó $185</b><span>Por CoDi · se anotó solo</span></span></div>
         <div class="float f2" aria-hidden="true"><span class="dot note"><svg class="ico"><use href="/assets/icons.svg#i-edit_note"/></svg></span><span><b>Listo, anotado</b><span>Beto te debe $80</span></span></div>
       </div>
@@ -349,15 +347,15 @@ footer{padding:56px 0 40px;font-size:16px;color:var(--ink-2)}
       <ol class="steps">
         <li class="step">
           <div class="txt"><span class="num" aria-hidden="true">1</span><h3>Anota el fiado</h3><p>Escribe o di «Doña Lupe se llevó $60» y Cuadra te pregunta si está bien antes de anotarlo.</p></div>
-          <div class="stage"><div class="device"><img src="/assets/landing/fiado.webp" width="390" height="844" loading="lazy" alt="Cuadra pregunta «¿Está bien así? Anoto $60.00 de fiado a Doña Lupe. ¿Confirmas?» con los botones Sí, anotar y No, cancelar."></div></div>
+          <div class="stage"><div class="device"><img src="/assets/landing/fiado.webp" width="390" height="844" loading="lazy" alt="Paso 3 de 3, «Revisa y confirma»: Cuadra dice «Anoto $60.00 de fiado a Doña Lupe. ¿Confirmas?» con los botones Sí, anotar y No, cancelar."></div></div>
         </li>
         <li class="step">
           <div class="txt"><span class="num" aria-hidden="true">2</span><h3>Cobra por CoDi</h3><p>Le mandas el cobro a la app de su banco o te escanea tu QR. Cuando lo acepta, el dinero llega a tu cuenta.</p></div>
-          <div class="stage"><div class="device"><img src="/assets/landing/cobrar.webp" width="390" height="844" loading="lazy" alt="Pantalla «¿Cómo le cobras a Beto Ramírez? Te debe $80», con las opciones Mandarle el cobro a su celular, Mostrarle un código QR aquí y Ya me pagó en efectivo."></div></div>
+          <div class="stage"><div class="device"><img src="/assets/landing/cobrar.webp" width="390" height="844" loading="lazy" alt="Paso 2 de 3: «¿Cómo le cobras a Chela Gómez? Te debe $50», con las opciones Mandarle el cobro a su celular, Mostrarle un código QR aquí y Ya me pagó en efectivo."></div></div>
         </li>
         <li class="step">
           <div class="txt"><span class="num" aria-hidden="true">3</span><h3>Los pagos se anotan solos</h3><p>Cuando te pagan por CoDi, Cuadra baja la cuenta de ese cliente. Si no sabe de quién es un pago, no adivina: lo deja aparte para que tú lo revises.</p></div>
-          <div class="stage"><div class="device"><img src="/assets/landing/pagado.webp" width="390" height="844" loading="lazy" alt="Pantalla «¡Pagado! $80. Beto Ramírez te pagó por CoDi. Ya no te debe nada», con los botones Cobrarle a alguien más y Volver al inicio."></div></div>
+          <div class="stage"><div class="device"><img src="/assets/landing/pagado.webp" width="390" height="844" loading="lazy" alt="Pantalla azul «¡Pagado! $50. Chela Gómez te pagó por CoDi. Ya no te debe nada», con los botones Listo y Cobrarle a alguien más."></div></div>
         </li>
       </ol>
     </div>

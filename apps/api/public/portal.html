@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0A3236" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B2B2E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F4FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0F1E" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cuadra">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Cuadra</title>
-<link rel="icon" href="/logo.svg?v=id2" type="image/svg+xml">
+<link rel="icon" href="/logo.svg?v=id3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="stylesheet" href="/assets/cuadra.css">
@@ -24,59 +24,52 @@
 [hidden]{display:none!important}
 html{font-size:var(--fs);background:var(--bg)}
 body{font-size:1rem;line-height:1.45;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative;isolation:isolate}
-/* Banda de marca detrás del encabezado (y del saludo en Inicio). La hoja blanca la tapa hacia abajo. */
-body::before{content:"";position:absolute;inset:0 0 auto 0;height:640px;z-index:-1;background-color:var(--c-deep);background-image:var(--pattern),var(--band);background-size:72px 72px,100% 100%}
+/* Entrada (sin sesión): banda cobalto detrás del saludo. Con sesión el fondo es liso y el encabezado
+   es una barra de vidrio que se queda arriba. */
+body.auth::before{content:"";position:absolute;inset:0 0 auto 0;height:640px;z-index:-1;background-color:var(--c-deep);background-image:var(--band)}
 .wrap{max-width:560px;margin:0 auto;padding:0 16px}
-header{color:#fff}
-header .wrap{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:18px}
-header .logo{width:min(2.4rem,48px);height:min(2.4rem,48px);flex:none}
-/* En las pantallas con el logo grande al centro, el encabezado solo lleva el nombre (sin logo repetido). */
+header.top{position:sticky;top:0;z-index:30;color:var(--ink);background:var(--glass-strong);border-bottom:1px solid var(--glass-line)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){header.top{background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}}
+body.auth header.top{position:static;color:#fff;background:transparent;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+header .wrap{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:10px;min-height:64px}
+header .logo{width:40px;height:40px;flex:none}
 header.top.sin-logo .logo{display:none}
 header .who{flex:1;min-width:0}
-/* Entrada (sin sesión): arriba a la izquierda va una casita que regresa a la página principal, en lugar
-   del logo y el nombre. Con sesión el encabezado sigue igual. */
-.home-link{display:none;flex:none;place-items:center;width:44px;height:44px;margin-left:-10px;border-radius:50%;color:#fff;opacity:.9}
+.home-link{display:none;flex:none;place-items:center;width:48px;height:48px;margin-left:-10px;border-radius:50%;color:#fff;opacity:.9}
 .home-link .ico{width:26px;height:26px;vertical-align:0}
 .home-link:hover{background:var(--on-brand-soft);opacity:1}
-/* Foco con teclado: anillo blanco sobre la banda verde y el panel de marca (le gana a a:focus-visible). */
 .home-link:focus-visible{outline-color:#fff;opacity:1}
 body.auth header .home-link{display:inline-grid}
 body.auth header .logo,body.auth header .who{display:none}
-header .who b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--font-head);font-weight:600;font-size:min(1rem,20px);line-height:1.2;letter-spacing:-.005em;overflow-wrap:anywhere}
-header .who span{display:block;font-size:.75rem;color:var(--on-brand-accent);margin-top:2px}
-header :focus-visible,header button:focus-visible{outline-color:#fff}
-/* Letra grande: solo el ícono, discreto (sin borde ni texto); el nombre va en aria-label y title. */
-/* Botones del encabezado con sesión: Inicio, Avisos (con el número de nuevos), Perfil y Letra grande.
-   Solo ícono (el nombre va en aria-label y title); la pantalla en la que estás queda marcada. */
-.hacts{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none}
-.hbtn{position:relative;flex:none;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;opacity:.85;cursor:pointer;touch-action:manipulation}
-.hbtn .ico{width:24px;height:24px;vertical-align:0}
-.hbtn:hover{background:var(--on-brand-soft);opacity:1}
-.hbtn[aria-current="page"]{background:var(--on-brand-soft);opacity:1}
-.hbtn .badge-n{position:absolute;top:4px;right:2px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#FFFFFF;color:var(--c-deep);font-family:var(--font-body);font-size:12px;font-weight:800;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--c-deep)}
-.hbtn[hidden],.hbtn .badge-n[hidden]{display:none}
-body.auth .hbtn{display:none}
-.hacts .size{margin-left:0}
-/* Celular muy angosto: el logo cede espacio a los botones. */
-@media (max-width:379px){header .wrap{gap:6px}header .logo{display:none}}
-.size{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;margin-left:auto;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;opacity:.85;cursor:pointer}
-.size::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z'/%3E%3C/svg%3E") center/contain no-repeat}
-.size:hover{background:var(--on-brand-soft);opacity:1}
-.size[aria-pressed="true"]{background:var(--on-brand-soft);opacity:1}
+header .who b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--font-head);font-weight:800;font-size:min(1rem,20px);line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
+header .who span{display:block;font-size:min(.8rem,16px);color:var(--ink-2);margin-top:1px}
+body.auth header :focus-visible{outline-color:#fff}
+.hacts{display:flex;align-items:center;margin-left:auto;flex:none}
+/* Letra grande: con su palabra, en píldora. */
+.size{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 14px 0 12px;border:1.5px solid var(--line);border-radius:var(--r-pill);background:var(--surface);color:var(--ink);font-family:var(--font-body);font-size:16px;font-weight:700;cursor:pointer}
+.size::before{content:"";flex:none;width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z'/%3E%3C/svg%3E") center/contain no-repeat}
+.size:hover{border-color:var(--primary)}
+.size[aria-pressed="true"]{background:var(--c-sun);border-color:var(--c-sun);color:var(--c-sun-ink)}
+body.auth .size{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.5);color:#fff}
+body.auth .size[aria-pressed="true"]{background:var(--c-sun);border-color:var(--c-sun);color:var(--c-sun-ink)}
+@media (max-width:379px){header .wrap{gap:8px}header .logo{display:none}}
+@media (max-width:419px){:root[data-size="xl"] .size-l{font-size:0}:root[data-size="xl"] .size-l::after{content:"Letra";font-size:16px}}
 
 /* Hoja blanca con borde superior redondo (todas las pantallas) */
 #app{flex:1;width:100%;padding:1.4rem var(--gut) 2.5rem}
 /* Inicio y bienvenida: el saludo va sobre la banda y la hoja empieza después */
 #app:has(> .hero){background:none;border-radius:0;padding:0;display:flex;flex-direction:column}
 #app > .hero + .sheet{flex:1;padding:1.3rem var(--gut) 2.5rem}
-.hero{color:#fff;padding:.1rem var(--gut) 2.4rem}
-.hero h1{color:#fff;font-size:1.7rem;line-height:1.15;margin:0}
-.hero .date{margin:.35rem 0 0;color:var(--on-brand-accent);font-size:1rem}
+.hero{color:var(--ink);padding:1rem var(--gut) .2rem}
+.hero h1{color:var(--heading);font-size:1.6rem;line-height:1.15;margin:0;font-weight:800}
+.hero .date{margin:0 0 .15rem;color:var(--ink-2);font-size:.85rem;font-weight:600}
 .hero .date::first-letter{text-transform:uppercase}
+body.auth .hero{color:#fff;padding:.1rem var(--gut) 2.4rem}
+body.auth .hero h1{color:#fff}
 .hero--hello{text-align:center;padding-top:.6rem;padding-bottom:2.6rem}
 .hero--hello img{display:block;width:5.6rem;height:5.6rem;margin:0 auto .9rem}
 .hero--hello p{margin:.45rem 0 0;color:var(--on-brand-accent);font-size:1.05rem;text-wrap:balance}
-@supports not selector(:has(*)){.hero{background:var(--c-deep)}}
+
 
 /* Títulos y texto */
 h1{font-family:var(--font-head);font-weight:800;color:var(--heading);font-size:1.45rem;line-height:1.2;margin:.15rem 0 .4rem;letter-spacing:-.02em}
@@ -97,35 +90,52 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 /* Con letra grande en celulares angostos los dos botones bajan a dos renglones en vez de salirse. */
 .nav button{flex:1 1 8.5rem;min-width:0;min-height:2.9rem;padding:.4em .8em;font-size:1rem}
 
-/* Inicio (identidad 2.0): tarjeta "Te deben", acciones grandes y quién te debe. */
-.owe-card{background:var(--c-deep);color:#FFFFFF;border-radius:var(--r-xl);padding:1.05rem 1.15rem 1.1rem;box-shadow:var(--shadow-2)}
-.owe-card .l{font-size:.9rem;color:#DDF2EA}
-.owe-card .v{font-size:2.6rem;margin:.15rem 0 .25rem;color:#FFFFFF;font-variant-numeric:tabular-nums}
-.owe-card .s{display:flex;align-items:center;gap:.35rem;font-size:.88rem;color:#DDF2EA;text-wrap:balance}
-.owe-card .s .ico{color:#DDF2EA}
-.owe-card .today{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:.85rem;padding:.6rem .8rem;border-radius:var(--r-md);background:rgba(221,242,234,.12);font-size:.92rem}
-.owe-card .today b{font-family:var(--font-head);font-weight:800;font-size:1.2rem;color:#E9D3AE;white-space:nowrap}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .owe-card{border:1px solid var(--line)}}
-.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:1rem}
-.act{display:flex;align-items:center;gap:.55rem;min-height:3.5rem;padding:.55rem .8rem;border-radius:var(--r-lg);border:1.5px solid var(--card-line);background:var(--surface);color:var(--ink);font-weight:700;font-size:.95rem;line-height:1.2;text-align:left;box-shadow:var(--shadow-1)}
+/* Inicio (identidad 3.0): tarjeta cobalto «Te deben», cuatro mosaicos, sugerencia y quién te debe. */
+.owe-card{position:relative;overflow:hidden;background-color:var(--c-cobalt);background-image:var(--brand-gradient);color:#FFFFFF;border-radius:var(--r-xl);padding:1.15rem 1.2rem 1.1rem;box-shadow:var(--shadow-hero)}
+.owe-card .l{display:flex;align-items:center;gap:.4rem;font-size:.9rem;font-weight:700;color:#DCE4FF}
+.owe-card .l .ico{width:1.2em;height:1.2em}
+.owe-card .v{font-size:2.9rem;font-weight:900;margin:.1rem 0 .2rem;color:#FFFFFF;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
+.owe-card .v small{font-size:.5em;font-weight:800;opacity:.85;margin-left:.05em}
+.owe-card .s{display:flex;align-items:center;gap:.35rem;font-size:.85rem;color:#DCE4FF;text-wrap:balance}
+.owe-card .s .ico{color:#DCE4FF}
+.owe-card .meter{height:12px;margin:.85rem 0 0;border-radius:999px;background:rgba(255,255,255,.2);overflow:hidden}
+.owe-card .meter i{display:block;height:100%;border-radius:inherit;background:var(--c-sun)}
+.owe-card .today{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:.75rem;padding:.55rem .8rem;border-radius:var(--r-md);background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);font-size:.88rem;font-weight:600}
+.owe-card .today span{display:flex;align-items:center;gap:.35rem}
+.owe-card .today b{font-family:var(--font-head);font-weight:900;font-size:1.15rem;color:var(--c-sun);white-space:nowrap}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .owe-card{background-color:#14287F;border:1px solid rgba(255,255,255,.08)}}
+/* Mosaicos: cuadro de 62 px con la palabra abajo, a 12 px de distancia entre sí. */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:1.1rem}
+.tile{display:flex;flex-direction:column;align-items:center;gap:.4rem;min-width:0;padding:.2rem 0;border:0;background:none;color:var(--ink);font-weight:700;font-size:.8rem;line-height:1.15;text-align:center}
+.tile .sq{display:grid;place-items:center;width:3.1rem;height:3.1rem;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--card-line);color:var(--primary);box-shadow:var(--shadow-1);transition:transform .1s ease}
+.tile .sq .ico{width:1.5rem;height:1.5rem}
+.tile--sun .sq{background:var(--c-sun);border-color:var(--c-sun);color:var(--c-sun-ink)}
+.tile--out .sq{color:var(--out)}
+.tile:active .sq{transform:scale(.95)}
+@media (hover:hover) and (pointer:fine){.tile:hover .sq{border-color:var(--primary)}}
+@media (max-width:480px){:root[data-size="xl"] .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem .6rem}}
+/* «Cuadra sugiere»: una sola idea con su razón; nunca una ventana encima. */
+.suggest{margin-top:1.1rem;padding:.95rem 1rem 1rem;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--card-line);box-shadow:var(--shadow-1)}
+.suggest .k{display:flex;align-items:center;gap:.35rem;margin:0;color:var(--accent);font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+.suggest .q{margin:.35rem 0 0;font-size:1.05rem;font-weight:600;line-height:1.3}
+.suggest .why{margin:.25rem 0 0;color:var(--ink-2);font-size:.85rem}
+.suggest .row{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}
+.suggest .row .btn{flex:1 1 6rem;min-height:2.8rem}
+.act{display:flex;align-items:center;gap:.55rem;min-height:3rem;margin-top:1rem;padding:.55rem .9rem;border-radius:var(--r-pill);border:1.5px solid var(--card-line);background:var(--surface);color:var(--ink);font-weight:700;font-size:.95rem;line-height:1.2;text-align:left}
 .act .ico{width:1.45rem;height:1.45rem;color:var(--glyph)}
-.act--main{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
-.act--main .ico{color:currentColor}
-.act--wide{grid-column:1 / -1}
-.write{margin-top:1rem;padding:.8rem;border-radius:var(--r-lg);border:1.5px solid var(--card-line);background:var(--surface);box-shadow:var(--shadow-1)}
-.write label{display:block;font-weight:700;margin-bottom:.4rem}
+.act--wide{width:100%;justify-content:center}
+.write{margin-top:1.3rem;padding:.9rem;border-radius:var(--r-xl);border:1.5px solid var(--card-line);background:var(--surface);box-shadow:var(--shadow-1)}
+.write label{display:flex;align-items:center;gap:.4rem;font-weight:700;margin-bottom:.5rem}
+.write label .ico{color:var(--glyph)}
 .write .row{display:flex;gap:.5rem}
-.write input{flex:1;min-width:0;font:inherit;font-size:1rem;padding:.6rem .75rem;border:1.5px solid var(--line-strong);border-radius:var(--r-md,10px);background:var(--surface-plain);color:var(--ink)}
+.write input{flex:1;min-width:0;font:inherit;font-size:1rem;min-height:2.8rem;padding:.6rem .95rem;border:1.5px solid var(--line-strong);border-radius:var(--r-pill);background:var(--surface-plain);color:var(--ink)}
 .write .row .btn{flex:none;width:auto;margin:0;padding:.6rem 1rem}
 .write .ex{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
-.write .ex button{font:inherit;font-size:.85rem;padding:.35rem .65rem;border-radius:999px;border:1px solid var(--card-line);background:var(--surface-plain);color:var(--ink)}
+.write .ex{gap:.6rem}
+.write .ex button{font:inherit;font-size:.8rem;min-height:2.4rem;padding:.35rem .8rem;border-radius:999px;border:1px solid var(--card-line);background:var(--surface-plain);color:var(--ink)}
 .live-paid{display:flex;align-items:center;gap:.6rem;margin:0 0 .8rem;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ok-bg);color:var(--ok);font-weight:700;animation:pop .45s ease-out}
 .live-paid .ico{width:1.6rem;height:1.6rem;flex:none}
 @media (prefers-reduced-motion: reduce){.live-paid{animation:none}}
-@media (hover:hover) and (pointer:fine){.act:hover{border-color:var(--primary)}.act--main:hover{background:var(--primary-press)}}
-.act:active{transform:translateY(1px)}
-/* Letra grande en un celular angosto: una acción por renglón para que nada se corte. */
-@media (max-width:480px){:root[data-size="xl"] .acts{grid-template-columns:minmax(0,1fr)}}
 .who-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 .6rem}
 .linkish{min-height:2.75rem;padding:.3rem .2rem;border:0;background:none;color:var(--link);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 /* Renglón de cliente en el Inicio: nombre arriba con todo el ancho; abajo su estado y lo que debe. */
@@ -292,6 +302,7 @@ button,.opt,.keys button{touch-action:manipulation}
   /* Sin "Lo que debo", el Inicio queda en una sola columna centrada (los avisos tienen su pantalla). */
   #app > .hero + .sheet--home:has(#debo:empty){grid-template-columns:minmax(0,1fr);max-width:calc(720px + 2 * var(--gut-wide));margin:0 auto;width:100%}
   #app > .hero + .sheet--home:has(#debo:empty) .home-side{position:static}
+  #app:has(#debo:empty) > .hero:not(.hero--hello){width:100%;max-width:calc(720px + 2 * var(--gut-wide));margin:0 auto}
   .home-side #debo .sec-title:first-child,.home-side #debo:empty + .sec-title{margin-top:0}
 }
 /* ---------- Entrada: bienvenida, celular, NIP, registro y verificación ----------
@@ -318,14 +329,14 @@ button,.opt,.keys button{touch-action:manipulation}
 .auth-aside li .ico{width:1.35rem;height:1.35rem;flex:none;color:var(--on-brand-accent);margin-top:.05rem}
 @media (min-width:960px){
   body.auth{display:grid;grid-template-columns:minmax(380px,42%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  body.auth::before{inset:0 auto 0 0;width:max(380px,42%);height:auto;background-image:var(--pattern),linear-gradient(165deg,#0D3336 0%,#105658 48%,#1A7579 100%)}
+  body.auth::before{inset:0 auto 0 0;width:max(380px,42%);height:auto;background-image:radial-gradient(90% 60% at 100% 0%,rgba(255,201,60,.28) 0,rgba(255,201,60,0) 60%),linear-gradient(165deg,#14287F 0%,#1A3FD6 100%)}
   body.auth .auth-aside{display:flex;flex-direction:column;justify-content:center;grid-column:1;grid-row:1 / span 2;min-height:100vh;min-height:100dvh;padding:56px clamp(40px,5vw,88px);color:#fff}
   body.auth header.top{grid-column:2;grid-row:1;color:var(--heading)}
   body.auth header .wrap{max-width:none;justify-content:flex-end;padding:18px 28px 0}
   body.auth header .home-link{display:none}
   body.auth .auth-aside{position:relative}
   body.auth .aside-home{display:inline-grid;position:absolute;top:18px;left:calc(clamp(40px,5vw,88px) - 10px);margin:0}
-  body.auth .size{color:var(--heading)}
+  body.auth .size{color:var(--heading);background:var(--surface);border-color:var(--line)}
   body.auth .size:hover,body.auth .size[aria-pressed="true"]{background:var(--glyph-bg)}
   body.auth header :focus-visible{outline-color:var(--focus)}
   body.auth #app,body.auth #app:has(> .hero){grid-column:2;grid-row:2;align-self:start;display:block;width:100%;max-width:30rem;margin:0 auto;padding:clamp(24px,8vh,96px) 2.5rem 1.5rem;background:transparent;border-radius:0}
@@ -346,6 +357,95 @@ button,.opt,.keys button{touch-action:manipulation}
 /* Celular acostado: la bienvenida deja los botones a la vista. */
 @media (orientation:landscape) and (max-height:500px){.hero--hello img{display:none}.hero--hello{padding-top:0;padding-bottom:1rem}}
 @media (prefers-reduced-motion: reduce){.spin{animation-duration:3s}.mic.on{animation:none;box-shadow:0 0 0 1.1rem var(--glyph-bg)}}
+
+/* ===================== Identidad 3.0 «Cobalto y girasol» ===================== */
+/* Barra de abajo: flotante, de vidrio oscuro, cada ícono con su palabra; la sección actual en girasol. */
+.tabbar{position:fixed;z-index:40;left:50%;bottom:max(10px, env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 20px),540px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;border-radius:26px;background:var(--tabbar-solid);box-shadow:0 12px 30px rgba(6,8,18,.35)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.tabbar{background:var(--tabbar);-webkit-backdrop-filter:saturate(1.6) blur(20px);backdrop-filter:saturate(1.6) blur(20px)}}
+@media (prefers-reduced-transparency: reduce){.tabbar{background:var(--tabbar-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:62px;padding:6px 2px;border:0;border-radius:20px;background:transparent;color:#C9CEE3;font-family:var(--font-body);font-size:16px;font-weight:700;line-height:1.1;touch-action:manipulation}
+.tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabbar .ico{width:26px;height:26px;padding:2px 12px;box-sizing:content-box;border-radius:999px;vertical-align:0}
+.tabbar button[aria-current="page"]{color:var(--c-sun)}
+.tabbar button[aria-current="page"] .ico{background:var(--c-sun);color:var(--c-sun-ink)}
+.tabbar button:focus-visible{outline:3px solid var(--c-sun);outline-offset:-3px}
+@media (hover:hover) and (pointer:fine){.tabbar button:hover{background:rgba(255,255,255,.08)}}
+.tabbar .badge-n{position:absolute;top:2px;left:calc(50% + 8px);min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--c-sun);color:var(--c-sun-ink);font-size:13px;font-weight:900;line-height:22px;text-align:center;box-shadow:0 0 0 2px var(--tabbar-solid)}
+.tabbar[hidden],.tabbar .badge-n[hidden]{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tabbar{border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.6)}}
+body.tabs #app,body.tabs #app > .hero + .sheet{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+@media (max-width:379px){.tabbar button{font-size:15px}.tabbar .ico{padding:2px 8px}}
+:root[data-size="xl"] .tabbar button{font-size:16px}
+
+/* Pasos: «Paso 2 de 3» con tres segmentos. */
+.stepper{display:flex;align-items:center;gap:.7rem;margin:.1rem 0 .7rem;color:var(--accent);font-weight:800;font-size:.8rem}
+.stepper .segs{display:flex;gap:6px;flex:1;max-width:9rem}
+.stepper i{flex:1;height:8px;border-radius:999px;background:var(--line)}
+.stepper i.on{background:var(--primary)}
+
+/* Botones nuevos */
+.btn--sun{background:var(--c-sun);color:var(--c-sun-ink)}
+.btn--sun:hover{background:#F5BA1F}
+.btn--ghost{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+.btn--ghost:hover{background:rgba(255,255,255,.22)}
+.go{min-height:3.1rem}
+.nav button{min-height:2.9rem}
+.nav{gap:.75rem}
+
+/* Renglones: avatar en cuadro redondeado, a 12 px uno de otro. */
+.list{gap:.75rem}
+.opt{border-radius:var(--r-xl);border-color:var(--card-line);min-height:3.7rem}
+.opt .av{border-radius:16px;width:2.4rem;height:2.4rem}
+.opt .av.av--ok{background:var(--ok-bg);color:var(--ok)}
+.opt--choice .av{width:2.7rem;height:2.7rem}
+.opt .t .row2 small{display:inline;margin:0;color:var(--link);font-weight:700}
+.keys button{border-radius:var(--r-lg)}
+.amount{border-radius:var(--r-xl)}
+.reply{border-radius:var(--r-xl)}
+.ic-circle{border-radius:32%}
+h1{font-weight:800}
+.sec-title{color:var(--heading);font-weight:800}
+
+/* Clientes: buscador de píldora y filtros con su número. */
+.search{display:block;margin:.3rem 0 .8rem}
+.search input{width:100%;min-height:3rem;padding:.6rem 1.1rem;border:1.5px solid var(--line-strong);border-radius:var(--r-pill);background:var(--surface-plain);color:var(--ink);font:inherit;font-size:1rem}
+.search input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-color:var(--primary)}
+.seg{display:flex;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem}
+.seg button{min-height:2.6rem;padding:.3rem .9rem;border-radius:var(--r-pill);border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:.85rem}
+.seg button b{display:inline-block;min-width:1.5em;margin-left:.2rem;padding:0 .35em;border-radius:999px;background:var(--glyph-bg);color:var(--glyph);font-size:.9em}
+.seg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.seg button[aria-pressed="true"] b{background:var(--c-sun);color:var(--c-sun-ink)}
+
+/* Avisos agrupados por día, con su tipo en palabra, ícono y color. */
+.avisos .day{margin:1.2rem 0 .6rem;font-size:.85rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.avisos .day:first-child{margin-top:.2rem}
+.aviso{border-radius:var(--r-xl)}
+.aviso .kind{display:block;font-weight:800;font-size:.8rem;margin-bottom:.15rem}
+.aviso--ok .ic-circle{background:var(--ok-bg);color:var(--ok)} .aviso--ok .kind{color:var(--ok)}
+.aviso--bad .ic-circle{background:var(--bad-bg);color:var(--bad)} .aviso--bad .kind{color:var(--bad)}
+.aviso--warn .ic-circle{background:var(--warn-bg);color:var(--warn)} .aviso--warn .kind{color:var(--warn)}
+.aviso--info .kind{color:var(--glyph)}
+
+/* «¡Pagado!» a pantalla completa en cobalto: colores fijos (se ve igual en claro y en oscuro). */
+body.celebra{background:#14287F;background-image:radial-gradient(90% 60% at 50% 0%,rgba(255,201,60,.28) 0,rgba(255,201,60,0) 60%),linear-gradient(180deg,#1A3FD6 0%,#14287F 100%);background-attachment:fixed}
+body.celebra header.top{background:transparent;border-color:transparent;color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.celebra header .who span{color:#DCE4FF}
+body.celebra .size{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.5);color:#fff}
+body.celebra #app{background:transparent}
+.paid-screen{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.35rem;padding:1.4rem .5rem 1rem;margin:0;border-radius:0;background:none;color:#fff}
+.paid-screen .paid-check{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:var(--c-sun);color:var(--c-sun-ink);box-shadow:0 0 0 12px rgba(255,201,60,.18);animation:pop .45s ease-out}
+.paid-screen .paid-check .ico{width:60px;height:60px;animation:none}
+.paid-screen h1{margin:.8rem 0 0;font-size:2.4rem;font-weight:900;color:#fff}
+.paid-screen .paid-v{font-family:var(--font-head);font-size:min(3.2rem,15vw);font-weight:900;line-height:1.05;color:#fff;letter-spacing:-.03em;overflow-wrap:anywhere}
+.paid-screen .paid-who{margin:.3rem 0 0;font-size:1.1rem;color:#fff;text-wrap:balance}
+.paid-screen .paid-sim{margin:.3rem 0 0;font-size:.85rem;color:#DCE4FF}
+.paid-acts{display:flex;flex-direction:column;gap:.75rem;margin-top:1rem}
+.paid-acts .go{margin:0}
+body.celebra .reply{margin-top:.75rem}
+body.celebra :focus-visible{outline-color:var(--c-sun)}
+@media (prefers-reduced-motion: reduce){.paid-screen .paid-check{animation:none}}
+/* Lo que sale de tu dinero: ciruela, distinto del ámbar de lo que te deben. */
+.qp-exp{background:var(--c-sun-soft)}
 </style>
 </head>
 <body>
@@ -355,10 +455,7 @@ button,.opt,.keys button{touch-action:manipulation}
     <img class="logo" src="/logo.svg" alt="">
     <div class="who"><b id="shop">Cuadra</b><span>Tu libreta de fiado, segura</span></div>
     <div class="hacts">
-      <button class="hbtn" id="homeBtn" type="button" aria-label="Inicio" title="Inicio" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-home"/></svg></button>
-      <button class="hbtn" id="bell" type="button" aria-label="Avisos" title="Avisos" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-notifications"/></svg><span class="badge-n" id="bell-n" hidden></span></button>
-      <button class="hbtn" id="perfilBtn" type="button" aria-label="Mi perfil" title="Mi perfil" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-person"/></svg></button>
-      <button class="size" id="size" type="button" aria-pressed="false" aria-label="Letra grande" title="Letra grande"></button>
+      <button class="size" id="size" type="button" aria-pressed="false" title="Letra grande"><span class="size-l">Letra grande</span></button>
     </div>
   </div>
 </header>
@@ -375,6 +472,13 @@ button,.opt,.keys button{touch-action:manipulation}
 </aside>
 <p class="sim-band" id="simBand" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg><span>Tienda de prueba · el dinero es simulado</span></p>
 <main class="sheet" id="app"></main>
+<!-- Barra de abajo (con sesión, fuera de los pasos): cada ícono con su palabra; al alcance del pulgar. -->
+<nav class="tabbar" id="tabbar" aria-label="Secciones" hidden>
+  <button type="button" data-tab="home"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-home"/></svg><span>Inicio</span></button>
+  <button type="button" data-tab="clientes"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-groups"/></svg><span>Clientes</span></button>
+  <button type="button" data-tab="avisos" id="bell"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-notifications"/></svg><span>Avisos</span><b class="badge-n" id="bell-n" hidden></b></button>
+  <button type="button" data-tab="perfil"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-storefront"/></svg><span>Mi tienda</span></button>
+</nav>
 <div class="sr" id="say" aria-live="assertive"></div>
 
 <script>
@@ -470,6 +574,8 @@ let pollTimer = null;
 let verifyTimer = null;
 // Pantallas con el logo grande al centro: ahí el encabezado no repite el logo.
 const LOGO_AL_CENTRO = new Set(["bienvenida", "listo"]);
+// Secciones de la barra de abajo.
+const TABS = new Set(["home", "clientes", "avisos", "perfil"]);
 // Pantallas de entrada: en laptop se ven en dos paneles (marca a la izquierda, paso a la derecha).
 const ENTRADA = new Set(["bienvenida", "celular", "nip", "noEncontrado", "olvide", "nombre", "codigo", "nipNuevo", "listo", "verificar"]);
 // Título de la pestaña en las pantallas de entrada (lectores de pantalla y pestañas del navegador).
@@ -480,6 +586,12 @@ function go(screen, arg, push = true) {
   current = { screen, arg };
   document.querySelector("header.top")?.classList.toggle("sin-logo", LOGO_AL_CENTRO.has(screen));
   document.body.classList.toggle("auth", ENTRADA.has(screen));
+  document.body.classList.remove("celebra");
+  // Barra de abajo: solo en las cuatro secciones. Dentro de un paso (monto, QR, respuesta) se esconde
+  // para que la única salida sea terminar o «Regresar».
+  const tabs = !!me && TABS.has(screen);
+  $("#tabbar").hidden = !tabs;
+  document.body.classList.toggle("tabs", tabs);
   document.title = TITULOS[screen] ? `${TITULOS[screen]} · Cuadra` : "Cuadra";
   clearInterval(pollTimer); pollTimer = null;
   clearInterval(verifyTimer); verifyTimer = null;
@@ -491,7 +603,10 @@ function go(screen, arg, push = true) {
 let current = null;
 function back() { const p = history_.pop(); if (p) go(p.screen, p.arg && { ...p.arg, error: null }, false); else go("home", null, false); }
 function home() { history_.length = 0; go("home", null, false); }
-const navHtml = (showBack = true) => `<div class="nav">${showBack ? `<button class="btn btn--outline" type="button" data-nav="back">${ic("arrow_back")}Regresar</button>` : ""}${me ? `<button class="btn btn--outline" type="button" data-nav="home">${ic("home")}Inicio</button>` : ""}</div>`;
+// En las secciones manda la barra de abajo; en los pasos, «Regresar» e «Inicio» abajo, al alcance del pulgar.
+const navHtml = (showBack = true) => me && TABS.has(current?.screen) ? "" : `<div class="nav">${showBack ? `<button class="btn btn--outline" type="button" data-nav="back">${ic("arrow_back")}Regresar</button>` : ""}${me ? `<button class="btn btn--outline" type="button" data-nav="home">${ic("home")}Inicio</button>` : ""}</div>`;
+/** «Paso 2 de 3» con su barra: en qué parte vas y cuánto falta. */
+const stepHtml = (n, total = 3) => `<div class="stepper" role="img" aria-label="Paso ${n} de ${total}"><span>Paso ${n} de ${total}</span><span class="segs" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span></div>`;
 app.addEventListener("click", (e) => {
   const n = e.target.closest("[data-nav]"); if (!n) return;
   n.dataset.nav === "back" ? back() : home();
@@ -600,6 +715,15 @@ SCREENS.home = async () => {
 const homeSig = () => JSON.stringify([state.customers.map((c) => c.owes), (state.charges || []).map((c) => c.status), state.paid_today?.total]);
 const paidN = () => (state.charges || []).filter((c) => c.status === "paid").length;
 const lastPaidMsg = () => [...(state.messages || [])].reverse().find((m) => m.thread === "comercio" && /^💰 /.test(m.body));
+// Sugerencias descartadas con «Ahora no» (solo mientras la página esté abierta).
+const sugHidden = new Set();
+/** "$1,234.50" → ["$1,234", ".50"]: los centavos van más chicos junto a la cifra grande. */
+const splitMxn = (t) => { const m = /^(.*?)(\.\d{2})?$/.exec(t); return [m[1], m[2] || ""]; };
+/** Renglón de quien te debe: iniciales, nombre, estado con palabra e ícono, y el monto en ámbar. */
+const debtorRow = (c, env) => `<button class="opt" type="button" data-cli="${esc(c.id)}">
+      <span class="av" aria-hidden="true">${esc(initials(c.name))}</span>
+      <span class="t">${esc(c.name)}<span class="row2"><span class="st ${env ? "" : "st--warn"}">${ic(env ? "send" : "schedule")}${env ? "Cobro enviado" : "Debe"}</span><span class="amt amt--debe money">${esc(mxn(c.owes))}</span></span></span>
+      ${ic("chevron_right")}</button>`;
 function renderHome(fresh) {
   const owes = state.customers.reduce((a, c) => a + BigInt(c.owes), 0n);
   // Quién debe, de más a menos. "Cobro enviado": tiene una solicitud CoDi viva (no vencida ni pagada).
@@ -614,54 +738,64 @@ function renderHome(fresh) {
   const resumen = debtors === 0 ? "Nadie te debe. ¡Todo al corriente!"
     : `${debtors === 1 ? "1 cliente te debe" : `${debtors} clientes te deben`}${enviados ? ` · ${enviados} con cobro enviado` : ""}`;
   const exName = deudores[0]?.name || state.customers[0]?.name || "Doña Lupe";
-  const top = deudores.slice(0, 3).map((c) => {
-    const env = openFor.has(c.id);
-    return `<button class="opt" type="button" data-cli="${esc(c.id)}">
-      <span class="av" aria-hidden="true">${esc(initials(c.name))}</span>
-      <span class="t">${esc(c.name)}<span class="row2"><span class="st ${env ? "" : "st--warn"}">${ic(env ? "send" : "schedule")}${env ? "Cobro enviado" : "Debe"}</span><span class="amt amt--debe money">${esc(mxn(c.owes))}</span></span></span>
-      ${ic("chevron_right")}</button>`;
-  }).join("");
+  const top = deudores.slice(0, 3).map((c) => debtorRow(c, openFor.has(c.id))).join("");
+  // Cuánto de lo pendiente ya entró hoy: cobrado hoy / (cobrado hoy + lo que aún te deben).
+  // Sin cobros hoy ni deudas no hay nada que medir y la barra no se pinta.
+  const paidN_ = BigInt(paidToday), base = paidN_ + owes;
+  const pct = base > 0n && paidN_ > 0n ? Number((paidN_ * 1000n) / base) / 10 : null;
+  // «Cuadra sugiere»: solo con datos que ya existen (quién te debe más y no tiene cobro enviado), con
+  // su razón y «Ahora no». Nunca se mueve dinero desde aquí: «Cobrarle» abre el mismo paso de siempre.
+  const sug = !frozen && deudores.find((c) => !openFor.has(c.id) && !sugHidden.has(c.id));
+  const [pesos, cts] = splitMxn(mxn(owes));
   app.innerHTML = `
     <section class="hero">
+      <p class="date">${esc(new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }))}</p>
       <h1>Hola${me ? ", " + esc(firstName(me.name)) : ""}</h1>
-      <p class="date">${esc(new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</p>
     </section>
     <div class="sheet sheet--home">
     <div class="home-main">
     <section class="owe-card" aria-label="Te deben en total ${esc(mxn(owes))}">
-      <div class="l">Te deben</div>
-      <div class="v money money--big">${esc(mxn(owes))}</div>
+      <div class="l">${ic("menu_book")}Te deben</div>
+      <div class="v money money--big">${esc(pesos)}${cts ? `<small>${esc(cts)}</small>` : ""}</div>
       <div class="s">${debtors === 0 ? ic("check_circle") : ""}${esc(resumen)}</div>
-      <div class="today"><span>Hoy te pagaron</span><b class="money">${esc(mxn(paidToday))}</b></div>
+      ${pct === null ? "" : `<div class="meter" role="img" aria-label="Hoy ya cobraste ${Math.round(pct)} de cada 100 pesos pendientes"><i style="width:${Math.max(4, Math.min(100, pct))}%"></i></div>`}
+      <div class="today"><span>${ic("paid")}Hoy cobraste</span><b class="money">${esc(mxn(paidToday))}</b></div>
     </section>
     ${frozen ? `<div class="alert">${ic("block")}<span>Por seguridad, los pagos a proveedores están detenidos. Los cobros siguen funcionando.</span></div>` : ""}
     <h2 class="sr-only">¿Qué quieres hacer?</h2>
-    <div class="acts">
-      <button class="act act--main" type="button" data-go="fiado">${ic("edit_note")}Anotar fiado</button>
-      <button class="act" type="button" data-go="cobrar">${ic("payments")}Cobrar</button>
-      <button class="act" type="button" data-go="pagar">${ic("local_shipping")}Pagar a proveedor</button>
-      <button class="act" type="button" data-go="nuevoCliente">${ic("person_add")}Agregar cliente</button>
-      <button class="act act--wide" type="button" data-go="voz">${ic("mic")}Decirlo con mi voz</button>
+    <div class="tiles">
+      <button class="tile tile--sun" type="button" data-go="fiado"><span class="sq">${ic("edit_note")}</span>Anotar fiado</button>
+      <button class="tile" type="button" data-go="cobrar"><span class="sq">${ic("payments")}</span>Cobrar</button>
+      <button class="tile tile--out" type="button" data-go="pagar"><span class="sq">${ic("local_shipping")}</span>Pagar</button>
+      <button class="tile" type="button" data-go="voz"><span class="sq">${ic("mic")}</span>Hablar</button>
     </div>
-    <form class="write" id="wf">
-      <label for="wt">O escríbelo como en WhatsApp</label>
-      <div class="row"><input id="wt" type="text" autocomplete="off" placeholder="Ej. ${esc(exName)} se llevó $50"><button class="go btn" type="submit">${ic("send")}Enviar</button></div>
-      <div class="ex">${[`${exName} se llevó $50`, "¿Quién me debe?", `Cóbrale a ${exName}`].map((t) => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join("")}</div>
-    </form>
-    <div class="acts" style="margin-top:.6rem">
-      <button class="act act--wide" type="button" id="install" hidden>${ic("install_mobile")}Poner Cuadra en mi pantalla</button>
-    </div>
+    ${sug ? `<section class="suggest" aria-label="Cuadra sugiere">
+      <p class="k">${ic("insights")}Cuadra sugiere</p>
+      <p class="q">Mándale el cobro a <b>${esc(sug.name)}</b>: te debe <b class="money">${esc(mxn(sug.owes))}</b>.</p>
+      <p class="why">Es quien más te debe y todavía no tiene un cobro enviado.</p>
+      <div class="row"><button class="btn" type="button" id="sug-yes">${ic("send")}Cobrarle</button><button class="btn btn--outline" type="button" id="sug-no">Ahora no</button></div>
+    </section>` : ""}
     <div class="who-head">
       <h2 class="sec-title">Quién te debe</h2>
       ${debtors ? `<button class="linkish" type="button" data-go="deben">${debtors > 3 ? `Ver todos (${debtors})` : "Ver todos"}</button>` : ""}
     </div>
     ${debtors ? `<div class="list">${top}</div>` : `<p class="empty">${ic("check_circle")} Nadie te debe ahorita.</p>`}
+    <form class="write" id="wf">
+      <label for="wt">${ic("chat")}O escríbelo como en WhatsApp</label>
+      <div class="row"><input id="wt" type="text" autocomplete="off" placeholder="Ej. ${esc(exName)} se llevó $50"><button class="go btn" type="submit">${ic("send")}Enviar</button></div>
+      <div class="ex">${[`${exName} se llevó $50`, "¿Quién me debe?", `Cóbrale a ${exName}`].map((t) => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    </form>
+    <button class="act act--wide" type="button" id="install" hidden>${ic("install_mobile")}Poner Cuadra en mi pantalla</button>
     </div>
     <div class="home-side">
     <div id="debo"></div>
     <button class="go soft btn btn--outline btn--block" type="button" id="logout">${ic("logout")}Salir de mi cuenta</button>
     </div>
     </div>`;
+  if (sug) {
+    $("#sug-yes").onclick = () => go("como", sug);
+    $("#sug-no").onclick = () => { sugHidden.add(sug.id); renderHome(); };
+  }
   $("#logout").onclick = logout;
   if (fresh) {
     const m = /^💰 (.+?) pagó (\$[\d,.]+)/.exec(fresh.body);
@@ -699,12 +833,13 @@ const noEmoji = (s) => String(s).replace(/[\p{Extended_Pictographic}️‍]+\s?/
 const avisos = () => chat().filter((m) => m.direction === "out" && !(m.actions || []).some((a) => a.kind === "confirm"));
 const seenKey = "cuadra.avisos.vistos";
 function renderBell() {
-  const b = $("#bell"); if (!b || !state) return;
-  // Con sesión aparecen Inicio, Avisos y Perfil; el de la pantalla actual queda marcado.
-  for (const [id, scr] of [["#homeBtn", "home"], ["#bell", "avisos"], ["#perfilBtn", "perfil"]]) {
-    const el = $(id); el.hidden = false;
-    if (current?.screen === scr) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
-  }
+  if (!state) return;
+  // La sección en la que estás queda marcada (palabra en girasol y fondo detrás del ícono).
+  document.querySelectorAll("#tabbar [data-tab]").forEach((t) => {
+    if (current?.screen === t.dataset.tab || (t.dataset.tab === "clientes" && current?.screen === "deben")) t.setAttribute("aria-current", "page");
+    else t.removeAttribute("aria-current");
+  });
+  const b = $("#bell");
   const seen = Number(store.get(seenKey) || 0);
   const n = avisos().filter((m) => m.id > seen).length;
   const badge = $("#bell-n");
@@ -712,9 +847,14 @@ function renderBell() {
   badge.textContent = n > 9 ? "9+" : String(n);
   b.setAttribute("aria-label", n && current?.screen !== "avisos" ? `Avisos, ${n} ${n === 1 ? "nuevo" : "nuevos"}` : "Avisos");
 }
-$("#bell").onclick = () => { if (current?.screen !== "avisos") go("avisos"); };
-$("#homeBtn").onclick = () => home();
-$("#perfilBtn").onclick = () => { if (current?.screen !== "perfil") go("perfil"); };
+$("#tabbar").onclick = (e) => {
+  const t = e.target.closest("[data-tab]"); if (!t) return;
+  const scr = t.dataset.tab;
+  if (scr === "home") { if (current?.screen !== "home") home(); return; }
+  if (current?.screen === scr) return;
+  // Las secciones no se apilan: «Regresar» dentro de un paso vuelve a la sección de donde saliste.
+  history_.length = 0; go(scr, null, false);
+};
 
 // ---------- perfil: cambios básicos de la cuenta ----------
 // Tu nombre, el de tu tienda (si eres el dueño) y tu NIP. El celular no se cambia aquí.
@@ -727,8 +867,8 @@ SCREENS.perfil = async () => {
     p = (await r.json()).profile;
   } catch (e) { if (!(e instanceof NeedLogin)) offline(() => go("perfil", null, false)); return; }
   renderBell();
-  app.innerHTML = `<h1>${ic("person")}Mi perfil</h1>
-    <p class="lead">Revisa y cambia tus datos.</p>
+  app.innerHTML = `<h1>${ic("storefront")}Mi tienda</h1>
+    <p class="lead">Tus datos y los de tu tienda.</p>
     <form class="card perfil" id="pf" novalidate>
       <h2 class="sec-title">Tus datos</h2>
       <label class="lbl" for="pf-name">Tu nombre</label>
@@ -793,18 +933,76 @@ SCREENS.avisos = async () => {
   if (!(await needState())) return;
   app.innerHTML = `<h1>${ic("notifications")}Avisos</h1><p class="lead">Lo que Cuadra te ha escrito, lo más nuevo primero.</p><div id="avisos" class="avisos"></div>${navHtml()}`;
   renderAvisos();
+  // Solo se vuelve a dibujar si llegó un aviso nuevo: lo que estás leyendo no se mueve.
   pollTimer = setInterval(async () => { try { await load(); renderAvisos(); window.cuadraNet?.ok(); } catch { window.cuadraNet?.fail(); } }, 4000);
 };
+// Tipo de aviso: palabra, ícono y color (nunca solo el color).
+const AVISO = { ok: ["check_circle", "Listo"], bad: ["error", "No se pudo"], warn: ["warning", "Revisa"], "": ["notifications", "Aviso"] };
+const dayLabel = (d) => {
+  const k = (x) => x.toLocaleDateString("es-MX");
+  const t = new Date(), y = new Date(Date.now() - 864e5);
+  return k(d) === k(t) ? "Hoy" : k(d) === k(y) ? "Ayer" : d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+};
+let avisosSig = "";
 function renderAvisos() {
   const el = $("#avisos"); if (!el) return;
   const all = avisos();
   const out = all.slice(-30).reverse();
   if (all.length) store.set(seenKey, String(all[all.length - 1].id));
   renderBell();
+  const sig = out.map((m) => m.id).join(",");
+  if (el.childElementCount && sig === avisosSig) return;
+  avisosSig = sig;
+  let day = "";
   el.innerHTML = out.length
-    ? out.map((m) => `<div class="aviso card"><span class="ic-circle" aria-hidden="true">${ic("notifications")}</span><div class="txt">${esc(plain(noEmoji(m.body)))}<small>${esc(new Date(m.at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div></div>`).join("")
+    ? out.map((m) => {
+      const d = new Date(m.at), lab = dayLabel(d), t = tone(m.body), [icon, word] = AVISO[t] || AVISO[""];
+      const head = lab !== day ? ((day = lab), `<h2 class="day">${esc(lab)}</h2>`) : "";
+      return `${head}<div class="aviso card aviso--${t || "info"}"><span class="ic-circle" aria-hidden="true">${ic(icon)}</span><div class="txt"><span class="kind">${word}</span>${esc(plain(noEmoji(m.body)))}<small>${esc(d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }))}</small></div></div>`;
+    }).join("")
     : `<p class="empty">Todavía no hay avisos. Aquí te contamos cuando alguien te pague o haya algo que revisar.</p>`;
 }
+
+// Clientes: todos, con buscador y filtros. Tocar a quien te debe lleva a cobrarle; a quien está al
+// corriente, a anotarle fiado.
+SCREENS.clientes = async (arg = {}) => {
+  if (!(await needState())) return;
+  const f = arg?.f || "todos";
+  const cs = state.customers;
+  const nDeben = cs.filter((c) => BigInt(c.owes) > 0n).length;
+  app.innerHTML = `<h1>${ic("groups")}Clientes</h1>
+    <label class="search"><span class="sr-only">Buscar cliente por nombre</span><input id="q" type="search" autocomplete="off" placeholder="Buscar por nombre"></label>
+    <div class="seg" role="group" aria-label="Mostrar">
+      ${[["todos", "Todos", cs.length], ["deben", "Te deben", nDeben], ["corriente", "Al corriente", cs.length - nDeben]].map(([k, l, n]) =>
+        `<button type="button" data-f="${k}" aria-pressed="${k === f}">${l} <b>${n}</b></button>`).join("")}
+    </div>
+    <div id="cl"></div>`;
+  let filt = f;
+  const draw = () => {
+    const q = $("#q").value.trim().toLocaleLowerCase("es-MX");
+    const list = [...cs]
+      .filter((c) => (filt === "deben" ? BigInt(c.owes) > 0n : filt === "corriente" ? BigInt(c.owes) <= 0n : true))
+      .filter((c) => !q || c.name.toLocaleLowerCase("es-MX").includes(q))
+      .sort((a, b) => (BigInt(b.owes) > BigInt(a.owes) ? 1 : BigInt(b.owes) < BigInt(a.owes) ? -1 : a.name.localeCompare(b.name)));
+    $("#cl").innerHTML = `<div class="list">${list.map((c) => BigInt(c.owes) > 0n
+      ? `<button class="opt" type="button" data-id="${esc(c.id)}"><span class="av" aria-hidden="true">${esc(initials(c.name))}</span><span class="t">${esc(c.name)}<span class="row2"><span class="st st--warn">${ic("schedule")}Debe</span><span class="amt amt--debe money">${esc(mxn(c.owes))}</span></span></span>${ic("chevron_right")}</button>`
+      : `<button class="opt" type="button" data-id="${esc(c.id)}"><span class="av av--ok" aria-hidden="true">${esc(initials(c.name))}</span><span class="t">${esc(c.name)}<span class="row2"><span class="st st--ok">${ic("check_circle")}Al corriente</span><small>Anotarle fiado</small></span></span>${ic("chevron_right")}</button>`).join("")
+      || `<p class="empty">${q ? "Nadie con ese nombre." : "Nadie en esta lista."}</p>`}
+      <button class="opt opt--add" type="button" id="add-cli"><span class="av" aria-hidden="true">${ic("person_add")}</span><span class="t">Agregar cliente<small>Nombre y, si lo sabes, su celular</small></span>${ic("chevron_right")}</button></div>`;
+    app.querySelectorAll("#cl .opt[data-id]").forEach((b) => (b.onclick = () => {
+      const c = state.customers.find((x) => x.id === b.dataset.id);
+      if (BigInt(c.owes) > 0n) go("como", c); else go("monto", { mode: "fiado", who: c });
+    }));
+    $("#add-cli").onclick = () => go("nuevoCliente", {});
+  };
+  $("#q").oninput = draw;
+  app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => {
+    filt = b.dataset.f; current.arg = { f: filt };
+    app.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    draw();
+  }));
+  draw();
+};
 
 // Elegir cliente (para fiado o cobro)
 function customerList(onPick, { onlyDebtors = false, add = false } = {}) {
@@ -830,21 +1028,21 @@ function customerList(onPick, { onlyDebtors = false, add = false } = {}) {
 
 SCREENS.fiado = async () => {
   if (!(await needState())) return;
-  app.innerHTML = `<h1>¿Quién se lo llevó?</h1><p class="lead">Toca el nombre del cliente.</p>${customerList((c) => go("monto", { mode: "fiado", who: c }), { add: true })}${navHtml()}`;
+  app.innerHTML = `${stepHtml(1)}<h1>¿Quién se lo llevó?</h1><p class="lead">Toca el nombre del cliente.</p>${customerList((c) => go("monto", { mode: "fiado", who: c }), { add: true })}${navHtml()}`;
 };
 
 SCREENS.cobrar = async () => {
   if (!(await needState())) return;
-  app.innerHTML = `<h1>¿A quién le cobras?</h1><p class="lead">Toca el nombre del cliente.</p>${customerList((c) => go("como", c), { onlyDebtors: true })}${navHtml()}`;
+  app.innerHTML = `${stepHtml(1)}<h1>¿A quién le cobras?</h1><p class="lead">Toca el nombre del cliente.</p>${customerList((c) => go("como", c), { onlyDebtors: true })}${navHtml()}`;
 };
 
 SCREENS.deben = async () => {
   if (!(await needState())) return;
-  app.innerHTML = `<h1>¿Quién me debe?</h1><p class="lead">Toca a alguien para cobrarle.</p>${customerList((c) => go("como", c), { onlyDebtors: true })}${navHtml()}`;
+  app.innerHTML = `${stepHtml(1)}<h1>¿Quién me debe?</h1><p class="lead">Toca a alguien para cobrarle.</p>${customerList((c) => go("como", c), { onlyDebtors: true })}${navHtml()}`;
 };
 
 SCREENS.como = (c) => {
-  app.innerHTML = `
+  app.innerHTML = `${stepHtml(2)}
     <h1>¿Cómo le cobras a ${esc(c.name)}?</h1>
     <p class="lead">Te debe <b>${esc(mxn(c.owes))}</b>.</p>
     <div class="list">
@@ -861,7 +1059,7 @@ SCREENS.pagar = async () => {
   app.innerHTML = loadingHtml();
   let ps;
   try { ps = await payees(); } catch (e) { if (!(e instanceof NeedLogin)) offline(() => go("pagar", null, false)); return; }
-  app.innerHTML = `<h1>¿A qué proveedor le pagas?</h1><p class="lead">Solo aparecen los proveedores que ya autorizaste.</p>
+  app.innerHTML = `${stepHtml(1)}<h1>¿A qué proveedor le pagas?</h1><p class="lead">Solo aparecen los proveedores que ya autorizaste.</p>
     <div class="list">${ps.map((p) => `<button class="opt" type="button" data-p="${esc(p.id)}"><span class="av" aria-hidden="true">${ic("local_shipping")}</span><span class="t">${esc(p.alias)}<small>Cuenta que termina en ${esc(p.clabe_last4)}</small></span>${ic("chevron_right")}</button>`).join("") || `<p class="empty">No tienes proveedores autorizados.</p>`}</div>
     <div class="tip">${ic("lock")}<span>Para agregar un proveedor nuevo se necesita tu aprobación, y en sus primeras 24 horas cada pago también la pide. Así nadie te engaña con una cuenta falsa.</span></div>${navHtml()}`;
   app.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => go("monto", { mode: "pago", who: ps.find((p) => p.id === b.dataset.p) })));
@@ -913,7 +1111,7 @@ SCREENS.monto = (arg) => {
   const { mode, who } = arg;
   const name = mode === "pago" ? who.alias : who.name;
   let v = arg.v || "";
-  app.innerHTML = `
+  app.innerHTML = `${stepHtml(2)}
     <h1>${mode === "fiado" ? `¿Cuánto se llevó ${esc(name)}?` : mode === "efectivo" ? `¿Cuánto te pagó ${esc(name)} en efectivo?` : `¿Cuánto le pagas a ${esc(name)}?`}</h1>
     <p class="lead">${mode === "efectivo" && who.owes ? `Te debe ${esc(mxn(who.owes))}. Escribe la cantidad en pesos.` : "Escribe la cantidad en pesos."}</p>
     <div class="amount" id="amt" role="status" aria-live="polite"></div>
@@ -1120,18 +1318,21 @@ async function celebrate({ who, amount, extra = [] }) {
   const c = (state?.customers || []).find((x) => x.name === who);
   const owes = c ? BigInt(c.owes) : null;
   const rest = owes === null ? "Ya quedó anotado." : owes > 0n ? `Aún te debe ${mxn(owes)}.` : "Ya no te debe nada.";
+  document.body.classList.add("celebra");
   app.innerHTML = `
     <section class="paid-screen" role="status">
-      ${ic("check_circle")}
+      <span class="paid-check">${ic("done")}</span>
       <h1>¡Pagado!</h1>
       <div class="paid-v money">${esc(mxn(amount))}</div>
       <p class="paid-who">${esc(who)} te pagó por CoDi. ${esc(rest)}</p>
       ${state?.simulated ? `<p class="paid-sim">Dinero simulado: es una tienda de prueba.</p>` : ""}
     </section>
     ${extra.map((m) => `<div class="reply card ${tone(m.body)}"><div class="from"><img src="/logo.svg" alt="">Cuadra dice:</div>${esc(plain(noEmoji(m.body)))}</div>`).join("")}
-    ${navigator.share ? `<button class="go btn btn--block" type="button" id="share">${ic("send")}Compartir recibo</button>` : ""}
-    <button class="go soft btn btn--outline btn--block" type="button" id="again">${ic("payments")}Cobrarle a alguien más</button>
-    <button class="go soft btn btn--outline btn--block" type="button" data-nav="home">${ic("home")}Volver al inicio</button>`;
+    <div class="paid-acts">
+    <button class="go btn btn--sun btn--block" type="button" data-nav="home">${ic("check_circle")}Listo</button>
+    ${navigator.share ? `<button class="go btn btn--ghost btn--block" type="button" id="share">${ic("send")}Mandarle su recibo</button>` : ""}
+    <button class="go btn btn--ghost btn--block" type="button" id="again">${ic("payments")}Cobrarle a alguien más</button>
+    </div>`;
   try { navigator.vibrate?.([80, 60, 160]); } catch {}
   $("#say").textContent = `Pagado. ${who} te pagó ${mxn(amount)}. ${rest}`;
   const sh = $("#share");
@@ -1145,13 +1346,13 @@ const plain = (body) => String(body).replace(/\s*\(R\d{2}\)/g, "");
 SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
   if (pending) { app.innerHTML = `<div class="wait"><div class="spin"></div>Un momento, Cuadra está revisando…</div>${navHtml(false)}`; return; }
   if (error) {
-    app.innerHTML = `<h1 class="t-bad">${ic("error")}Algo salió mal</h1><p class="lead">No pudimos confirmar tu mensaje. Antes de repetirlo, revisa tus avisos (la campana de arriba) para no anotarlo dos veces.</p>${navHtml(false)}`;
+    app.innerHTML = `<h1 class="t-bad">${ic("error")}Algo salió mal</h1><p class="lead">No pudimos confirmar tu mensaje. Antes de repetirlo, revisa tus Avisos (abajo, en la barra) para no anotarlo dos veces.</p>${navHtml(false)}`;
     return;
   }
   if (!replies || !replies.length) {
     app.innerHTML = done
       ? `<h1 class="${cancelled ? "t-ask" : "t-ok"}">${cancelled ? ic("cancel") + "Cancelado" : ic("check_circle") + "Listo"}</h1><p class="lead">${cancelled ? "No se hizo nada." : "Te avisaremos aquí mismo cuando haya novedades."}</p>${navHtml(false)}`
-      : `<h1>Cuadra está tardando</h1><p class="lead">Tu mensaje sí llegó. En un momento revisa tus avisos (la campana de arriba).</p>${navHtml(false)}`;
+      : `<h1>Cuadra está tardando</h1><p class="lead">Tu mensaje sí llegó. En un momento revisa tus Avisos.</p>${navHtml(false)}`;
     return;
   }
   // Cobro con QR: pantalla propia, pensada para voltear el celular hacia el cliente.
@@ -1169,14 +1370,14 @@ SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
   }).join("");
   const asks = actions.some((a) => a.kind === "confirm");
   const tones = replies.map((m) => tone(m.body));
-  const [kind, title] = asks ? ["ask", ic("help") + "¿Está bien así?"]
+  const [kind, title] = asks ? ["ask", ic("help") + "Revisa y confirma"]
     : tones.includes("bad") ? ["bad", ic("block") + "No se pudo hacer"]
     : tones.includes("warn") ? ["warn", ic("warning") + "Revisa esto"]
     : cancelled ? ["ask", ic("cancel") + "Cancelado"]
     : tones.includes("ok") ? ["ok", ic("check_circle") + "Listo"]
     : ["ask", ic("info") + "Cuadra te responde"];
   // Mientras haya una pregunta abierta, la única salida es Sí o No (así no quedan propuestas colgadas).
-  app.innerHTML = `
+  app.innerHTML = `${asks ? stepHtml(3) : ""}
     <h1 class="t-${kind}">${title}</h1>
     ${cards}
     ${canSpeak ? `<button class="listen btn btn--outline" type="button" id="listen">${ic("volume_up")}Escuchar</button>` : ""}
