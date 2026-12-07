@@ -112,6 +112,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .act--main{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
 .act--main .ico{color:currentColor}
 .act--wide{grid-column:1 / -1}
+.write{margin-top:1rem;padding:.8rem;border-radius:var(--r-lg);border:1.5px solid var(--card-line);background:var(--surface);box-shadow:var(--shadow-1)}
+.write label{display:block;font-weight:700;margin-bottom:.4rem}
+.write .row{display:flex;gap:.5rem}
+.write input{flex:1;min-width:0;font:inherit;font-size:1rem;padding:.6rem .75rem;border:1.5px solid var(--line-strong);border-radius:var(--r-md,10px);background:var(--surface-plain);color:var(--ink)}
+.write .row .btn{flex:none;width:auto;margin:0;padding:.6rem 1rem}
+.write .ex{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+.write .ex button{font:inherit;font-size:.85rem;padding:.35rem .65rem;border-radius:999px;border:1px solid var(--card-line);background:var(--surface-plain);color:var(--ink)}
+.live-paid{display:flex;align-items:center;gap:.6rem;margin:0 0 .8rem;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ok-bg);color:var(--ok);font-weight:700;animation:pop .45s ease-out}
+.live-paid .ico{width:1.6rem;height:1.6rem;flex:none}
+@media (prefers-reduced-motion: reduce){.live-paid{animation:none}}
 @media (hover:hover) and (pointer:fine){.act:hover{border-color:var(--primary)}.act--main:hover{background:var(--primary-press)}}
 .act:active{transform:translateY(1px)}
 /* Letra grande en un celular angosto: una acción por renglón para que nada se corte. */
@@ -571,6 +581,23 @@ SCREENS.home = async () => {
     if (e instanceof NeedLogin) return;
     offline(home); return;
   }
+  renderHome();
+  // El Inicio está vivo: si entra un pago o cambia algo, se vuelve a dibujar y se avisa (sin recargar).
+  let sig = homeSig(), paidCount = paidN();
+  pollTimer = setInterval(async () => {
+    try { await load(); window.cuadraNet?.ok(); } catch { window.cuadraNet?.fail(); return; }
+    if (current?.screen !== "home") return;
+    const s2 = homeSig(); if (s2 === sig) return;
+    const n2 = paidN(), fresh = n2 > paidCount ? lastPaidMsg() : null;
+    sig = s2; paidCount = n2;
+    renderHome(fresh);
+    if (fresh) { try { navigator.vibrate?.([80, 60, 160]); } catch {} }
+  }, 4000);
+};
+const homeSig = () => JSON.stringify([state.customers.map((c) => c.owes), (state.charges || []).map((c) => c.status), state.paid_today?.total]);
+const paidN = () => (state.charges || []).filter((c) => c.status === "paid").length;
+const lastPaidMsg = () => [...(state.messages || [])].reverse().find((m) => m.thread === "comercio" && /^💰 /.test(m.body));
+function renderHome(fresh) {
   const owes = state.customers.reduce((a, c) => a + BigInt(c.owes), 0n);
   // Quién debe, de más a menos. "Cobro enviado": tiene una solicitud CoDi viva (no vencida ni pagada).
   const openFor = new Set((state.charges || []).filter((ch) => ch.status === "open").map((ch) => ch.customer_id));
@@ -583,6 +610,7 @@ SCREENS.home = async () => {
   const frozen = state.risk?.kill_switch || state.risk?.frozen;
   const resumen = debtors === 0 ? "Nadie te debe. ¡Todo al corriente!"
     : `${debtors === 1 ? "1 cliente te debe" : `${debtors} clientes te deben`}${enviados ? ` · ${enviados} con cobro enviado` : ""}`;
+  const exName = deudores[0]?.name || state.customers[0]?.name || "Doña Lupe";
   const top = deudores.slice(0, 3).map((c) => {
     const env = openFor.has(c.id);
     return `<button class="opt" type="button" data-cli="${esc(c.id)}">
@@ -611,6 +639,13 @@ SCREENS.home = async () => {
       <button class="act" type="button" data-go="pagar">${ic("local_shipping")}Pagar a proveedor</button>
       <button class="act" type="button" data-go="nuevoCliente">${ic("person_add")}Agregar cliente</button>
       <button class="act act--wide" type="button" data-go="voz">${ic("mic")}Decirlo con mi voz</button>
+    </div>
+    <form class="write" id="wf">
+      <label for="wt">O escríbelo como en WhatsApp</label>
+      <div class="row"><input id="wt" type="text" autocomplete="off" placeholder="Ej. ${esc(exName)} se llevó $50"><button class="go btn" type="submit">${ic("send")}Enviar</button></div>
+      <div class="ex">${[`${exName} se llevó $50`, "¿Quién me debe?", `Cóbrale a ${exName}`].map((t) => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    </form>
+    <div class="acts" style="margin-top:.6rem">
       <button class="act act--wide" type="button" id="install" hidden>${ic("install_mobile")}Poner Cuadra en mi pantalla</button>
     </div>
     <div class="who-head">
@@ -625,13 +660,20 @@ SCREENS.home = async () => {
     </div>
     </div>`;
   $("#logout").onclick = logout;
+  if (fresh) {
+    const m = /^💰 (.+?) pagó (\$[\d,.]+)/.exec(fresh.body);
+    app.querySelector(".home-main").insertAdjacentHTML("afterbegin", `<div class="live-paid" role="status">${ic("check_circle")}<span>${esc(m ? `${m[1]} te pagó ${m[2]}. Se anotó solo.` : "Entró un pago. Se anotó solo.")}</span></div>`);
+    $("#say").textContent = m ? `${m[1]} te pagó ${m[2]}` : "Entró un pago";
+  }
+  // «Escríbelo»: lo mismo que por WhatsApp, con ejemplos de esta tienda.
+  $("#wf").onsubmit = (e) => { e.preventDefault(); const t = $("#wt").value.trim(); if (t) send(t); };
+  app.querySelectorAll("[data-ex]").forEach((b) => (b.onclick = () => { $("#wt").value = b.dataset.ex; $("#wt").focus(); }));
   app.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
   // Tocar a un cliente de la lista lleva directo a cobrarle, igual que en "¿Quién me debe?".
   app.querySelectorAll("[data-cli]").forEach((b) => (b.onclick = () => go("como", state.customers.find((c) => c.id === b.dataset.cli))));
   renderDebo();
   showInstall();
-  pollTimer = setInterval(async () => { try { await load(); window.cuadraNet?.ok(); } catch { window.cuadraNet?.fail(); } }, 4000);
-};
+}
 // "Lo que debo": tiendas que te tienen como cliente con tu celular. Solo lectura: cada tienda ve su
 // propia libreta y tú solo ves tu deuda con cada una.
 async function renderDebo() {
@@ -757,7 +799,7 @@ function renderAvisos() {
   if (all.length) store.set(seenKey, String(all[all.length - 1].id));
   renderBell();
   el.innerHTML = out.length
-    ? out.map((m) => `<div class="aviso card"><span class="ic-circle" aria-hidden="true">${ic("notifications")}</span><div class="txt">${esc(noEmoji(m.body))}<small>${esc(new Date(m.at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div></div>`).join("")
+    ? out.map((m) => `<div class="aviso card"><span class="ic-circle" aria-hidden="true">${ic("notifications")}</span><div class="txt">${esc(plain(noEmoji(m.body)))}<small>${esc(new Date(m.at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div></div>`).join("")
     : `<p class="empty">Todavía no hay avisos. Aquí te contamos cuando alguien te pague o haya algo que revisar.</p>`;
 }
 
@@ -989,6 +1031,7 @@ async function act(a) {
 }
 
 function tone(body) {
+  if (/^(💵|💰|✅|📒|🧾|Listo\b|Anotado|Anoté)/.test(body)) return "ok";
   if (/^(🛡️|⛔|❌)|No (envío|pago|te entendí|mando|pude)|no salió|no está en tu lista|aún no está habilitado/.test(body)) return "bad";
   if (/^(⚠️|🔐|ℹ️)|ya tiene (un cobro|una solicitud|un QR)|necesito tu aprobación|No tengo a|Ya tengo a|Ya tenías a|no te debe nada|Solo te ayudo|Ya no se puede cancelar|ya quedó hecho|ya estaba cancelado|ya se canceló o venció|ya está en proceso|Escribe el nombre/.test(body)) return "warn";
   if (/^(✅|💰|🎉|📒|👤|📨|🔁|🧾|🏦|📱)|Listo|Anotado|Recib/.test(body)) return "ok";
@@ -1117,7 +1160,7 @@ SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
   const actions = [];
   const cards = replies.map((m) => {
     const acts = (m.actions || []).map((a) => { actions.push(a); return actionHtml(a, actions.length - 1, m.body); }).join("");
-    return `<div class="reply card ${tone(m.body)}"><div class="from"><img src="/logo.svg" alt="">Cuadra dice:</div>${esc(plain(m.body))}${acts ? `<div>${acts}</div>` : ""}</div>`;
+    return `<div class="reply card ${tone(m.body)}"><div class="from"><img src="/logo.svg" alt="">Cuadra dice:</div>${esc(plain(noEmoji(m.body)))}${acts ? `<div>${acts}</div>` : ""}</div>`;
   }).join("");
   const asks = actions.some((a) => a.kind === "confirm");
   const tones = replies.map((m) => tone(m.body));
