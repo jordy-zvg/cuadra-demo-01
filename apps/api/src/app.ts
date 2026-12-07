@@ -38,11 +38,12 @@ export function createStoreRegistry(c: StoresConfig): StoreRegistry {
     db: c.db,
     liveGateway: c.liveGateway,
     simulatedGateway: simulated,
-    build: ({ merchantId, ownerId, gateway }) =>
+    build: ({ merchantId, ownerId, gateway, sample }) =>
       new CuadraService({
         db: c.db,
         merchantId,
         ownerId,
+        sample,
         interpreters: c.interpreters,
         gateway,
         verify: c.verify,

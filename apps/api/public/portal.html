@@ -208,7 +208,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .paid-screen{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.4rem;padding:1.6rem 1rem 1.2rem;margin-bottom:1rem;border-radius:var(--r-xl);background:var(--ok-bg, #E3F4EA);color:var(--ok)}
 .paid-screen .ico{width:5rem;height:5rem;animation:pop .45s ease-out}
 .paid-screen h1{margin:.2rem 0 0;font-family:var(--font-head);font-size:2.4rem;font-weight:800;color:var(--ok)}
-.paid-screen .paid-v{font-family:var(--font-head);font-size:3.2rem;font-weight:800;line-height:1.05;color:var(--heading)}
+.paid-screen .paid-v{font-family:var(--font-head);font-size:min(3.2rem,13vw);overflow-wrap:anywhere;font-weight:800;line-height:1.05;color:var(--heading)}
 .paid-screen .paid-who{margin:.2rem 0 0;font-size:1.15rem;color:var(--ink)}
 .paid-screen .paid-sim{margin:.4rem 0 0;font-size:.85rem;color:var(--ink-2)}
 @keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
@@ -588,6 +588,9 @@ SCREENS.home = async () => {
     try { await load(); window.cuadraNet?.ok(); } catch { window.cuadraNet?.fail(); return; }
     if (current?.screen !== "home") return;
     const s2 = homeSig(); if (s2 === sig) return;
+    // Alguien está escribiendo en «Escríbelo»: no se redibuja (se perdería el texto); se aplica después.
+    const wt = document.getElementById("wt");
+    if (wt && (wt.value || document.activeElement === wt)) return;
     const n2 = paidN(), fresh = n2 > paidCount ? lastPaidMsg() : null;
     sig = s2; paidCount = n2;
     renderHome(fresh);
@@ -1156,7 +1159,9 @@ SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
   if (qrA) { qrPay(qrA, replies); return; }
   // Llegó un pago («💰 Doña Lupe pagó $185.00 por CoDi…»): se celebra en grande.
   const pago = replies.map((m) => /^💰 (.+?) pagó \$([\d,]+(?:\.\d{1,2})?)/.exec(m.body)).find(Boolean);
-  if (pago) { celebrate({ who: pago[1], amount: String(Math.round(Number(pago[2].replace(/,/g, "")) * 100)), extra: replies.filter((m) => !m.body.startsWith("💰")) }); return; }
+  // Si la respuesta pide Sí/No, esa pregunta manda: el pago se ve en el Inicio y en los avisos.
+  const asksNow = replies.some((m) => (m.actions || []).some((a) => a.kind === "confirm" || a.kind === "cancel"));
+  if (pago && !asksNow) { celebrate({ who: pago[1], amount: String(Math.round(Number(pago[2].replace(/,/g, "")) * 100)), extra: replies.filter((m) => !m.body.startsWith("💰")) }); return; }
   const actions = [];
   const cards = replies.map((m) => {
     const acts = (m.actions || []).map((a) => { actions.push(a); return actionHtml(a, actions.length - 1, m.body); }).join("");
@@ -1435,7 +1440,8 @@ async function probar(next = null) {
       $("#again").onclick = () => probar(next);
       return;
     }
-    store.set("cuadra.cuenta", "");
+    // Si ya había sesión de una cuenta real, el servidor la conserva: tampoco se olvida la cuenta recordada.
+    if (!(r.reused && !r.account.sample)) store.set("cuadra.cuenta", "");
     me = r.account; history_.length = 0;
     if (next) { location.href = next; return; }
     home();

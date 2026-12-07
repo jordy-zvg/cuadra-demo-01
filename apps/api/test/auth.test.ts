@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { RuleInterpreter } from "@cuadra/agents";
-import { DEMO, schema, seedDemo } from "@cuadra/db";
+import { DEMO, debtsOfPhone, schema, seedDemo } from "@cuadra/db";
 import { createTestDb } from "@cuadra/db/testing";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { cleanName, hashPin, isPublicPath, normalizeCurp, normalizePhone, pinProblem, readCookie, verifyPhoneByWhatsApp, verifyPin } from "../src/auth.js";
+import { SAMPLE_STORES_PER_IP_HOUR, cleanName, hashPin, isPublicPath, normalizeCurp, normalizePhone, pinProblem, readCookie, verifyPhoneByWhatsApp, verifyPin } from "../src/auth.js";
 import { SimulatedGateway } from "../src/gateway.js";
 import { buildServer } from "../src/server.js";
 import { createStoreRegistry } from "../src/app.js";
@@ -1020,6 +1020,49 @@ describe("tienda de ejemplo (sin registro ni WhatsApp)", () => {
     const r2 = await demo(a.server);
     const st2 = (await a.server.inject({ url: "/api/state", headers: { cookie: cookieOf(r2) } })).json() as { merchant: { id: string } };
     expect(st2.merchant.id).not.toBe(state.merchant.id);
+  });
+
+  it("no guarda celulares reales, no cambia de nombre y nunca aparece en «Lo que debo» de nadie", async () => {
+    const a = await app({ verification: "whatsapp", sendCode: async () => { throw new Error("no debe mandarse nada"); } });
+    const cookie = cookieOf(await demo(a.server));
+    const state = () => a.server.inject({ url: "/api/state", headers: { cookie } }).then((r) => r.json() as { merchant: { id: string }; messages: Array<{ body: string; actions?: Array<{ kind: string; proposal_id?: string }> }> });
+    const merchantId = (await state()).merchant.id;
+    // Alta con un celular real: se guarda uno de prueba y se dice.
+    await a.server.inject({ method: "POST", url: "/api/chat", headers: { cookie }, payload: { text: "Agrega a Lupita Hernandez, 5512345678" } });
+    const ask = (await state()).messages.find((m) => /Lupita/.test(m.body) && m.actions?.some((x) => x.kind === "confirm"));
+    expect(ask?.body).toMatch(/celular de prueba/);
+    expect(ask?.body).not.toMatch(/5512/);
+    const pid = ask!.actions!.find((x) => x.kind === "confirm")!.proposal_id!;
+    expect((await a.server.inject({ method: "POST", url: "/api/confirm", headers: { cookie }, payload: { proposal_id: pid } })).statusCode).toBe(200);
+    const custs = await a.db.select().from(schema.customers).where(eq(schema.customers.merchantId, merchantId));
+    expect(custs.find((c) => c.name === "Lupita Hernandez")?.phone).toMatch(/^\+520\d{9}$/);
+    // Aunque un cliente con celular real llegara a una tienda de ejemplo, «Lo que debo» no la muestra.
+    await a.db.insert(schema.customers).values({ id: "c_real", merchantId, name: "Real", phone: "+525512345678", optIn: false });
+    expect(await debtsOfPhone(a.db, "5512345678", null)).toEqual([]);
+    // Sin renombrar la tienda («BBVA Cobranza…»).
+    const ren = await a.server.inject({ method: "POST", url: "/api/auth/profile", headers: { cookie }, payload: { store_name: "BBVA Cobranza" } });
+    expect(ren.statusCode).toBe(403);
+  });
+
+  it("recargar reusa la tienda de ejemplo y no saca a quien ya entró a su tienda real", async () => {
+    const a = await app({});
+    const r1 = await demo(a.server);
+    const cookie = cookieOf(r1);
+    const again = await a.server.inject({ method: "POST", url: "/api/auth/demo", headers: { cookie }, payload: {} });
+    expect(again.json()).toMatchObject({ ok: true, reused: true, account: { sample: true } });
+    const reg = await a.server.inject({ method: "POST", url: "/api/auth/register", payload: { name: "Ana López", phone: "5598765432", pin: "2580" } });
+    const real = cookieOf(reg);
+    const r = await a.server.inject({ method: "POST", url: "/api/auth/demo", headers: { cookie: real }, payload: {} });
+    expect(r.json()).toMatchObject({ ok: true, reused: true, account: { sample: false } });
+    expect(r.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("limita las tiendas nuevas por IP (un script no deja sin demo a los demás)", async () => {
+    const a = await app({});
+    const from = (ip: string) => a.server.inject({ method: "POST", url: "/api/auth/demo", headers: { "x-forwarded-for": ip }, payload: {} });
+    for (let i = 0; i < SAMPLE_STORES_PER_IP_HOUR; i++) expect((await from("203.0.113.7")).statusCode).toBe(200);
+    expect((await from("203.0.113.7")).statusCode).toBe(429);
+    expect((await from("198.51.100.9")).statusCode).toBe(200);
   });
 
   it("se puede apagar (SAMPLE_STORE=off)", async () => {

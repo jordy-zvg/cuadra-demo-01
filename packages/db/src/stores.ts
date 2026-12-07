@@ -112,7 +112,8 @@ export async function debtsOfPhone(db: Db, phone10: string, ownMerchantId: strin
     .select({ id: customers.id, merchantId: customers.merchantId, phone: customers.phone, merchantName: merchants.name })
     .from(customers)
     .innerJoin(merchants, eq(merchants.id, customers.merchantId))
-    .where(and(like(customers.phone, `%${phone10}`), ownMerchantId ? ne(customers.merchantId, ownMerchantId) : undefined));
+    // Las tiendas de ejemplo se abren sin verificar a nadie: nunca le muestran deudas a una persona real.
+    .where(and(like(customers.phone, `%${phone10}`), eq(merchants.sample, false), ownMerchantId ? ne(customers.merchantId, ownMerchantId) : undefined));
   const out: DebtView[] = [];
   for (const r of rows) {
     if (realPhone10(r.phone) !== phone10) continue;
@@ -144,7 +145,7 @@ export async function createSampleStore(db: Db, now: Date): Promise<StoreRef & {
   const fake = () => `0${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
   const phone10 = fake();
   const ref = await createStore(db, { ownerName: "Invitado", phone10, now });
-  await db.update(merchants).set({ name: "Tienda de ejemplo" }).where(eq(merchants.id, ref.merchantId));
+  await db.update(merchants).set({ name: "Tienda de ejemplo", sample: true }).where(eq(merchants.id, ref.merchantId));
   const id = (p: string) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
   const people = [
     { name: "Doña Lupe", fiado: [18_500n], paid: false },

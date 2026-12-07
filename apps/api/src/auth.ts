@@ -18,7 +18,9 @@ export const SESSION_COOKIE = "cuadra_sesion";
 export const SESSION_DAYS = 30;
 export const MAX_FAILED = 5;
 /** Tiendas de ejemplo nuevas por hora, en todo Cuadra. */
-export const SAMPLE_STORES_PER_HOUR = 120;
+export const SAMPLE_STORES_PER_HOUR = 400;
+/** Por IP (un salón con el mismo wifi comparte IP: por eso no es 3). */
+export const SAMPLE_STORES_PER_IP_HOUR = 20;
 export const LOCK_MINUTES = 15;
 
 export interface AuthOpts {
@@ -145,6 +147,16 @@ export function isPublicPath(path: string, method: string): boolean {
 }
 
 // ---------- servicio ----------
+
+/**
+ * IP de quien llama. Detrás del proxy de Railway, la última entrada de X-Forwarded-For es la que puso
+ * el proxy (las anteriores las puede escribir el cliente). Solo se usa para limitar, nunca para autorizar.
+ */
+function clientIp(req: FastifyRequest): string {
+  const xff = req.headers["x-forwarded-for"];
+  const last = (Array.isArray(xff) ? xff.join(",") : xff ?? "").split(",").map((x) => x.trim()).filter(Boolean).pop();
+  return (last ?? req.ip ?? "?").slice(0, 64);
+}
 
 export interface PortalAccount {
   id: string;
@@ -531,16 +543,36 @@ export class PortalAuth {
     // pey en vivo ni manda mensajes (celulares ficticios, dueño sin verificar). Tope global por hora para
     // que nadie llene la base: cada tienda deja asientos que no se borran (ledger append-only).
     const sampleTimes: number[] = [];
-    app.post("/api/auth/demo", async (_req, reply) => {
+    const sampleByIp = new Map<string, number[]>();
+    const isSampleStore = async (merchantId: string) => {
+      const [m] = await o.db.select({ sample: schema.merchants.sample }).from(schema.merchants).where(eq(schema.merchants.id, merchantId));
+      return !!m?.sample;
+    };
+    app.post("/api/auth/demo", async (req, reply) => {
       if (o.sampleStore === false) return reply.code(404).send({ error: "La tienda de ejemplo no está disponible." });
+      // Ya hay sesión: si es de una tienda de ejemplo se reusa (recargar no crea otra); si es una cuenta
+      // real, no se reemplaza (el dueño de la tienda en vivo no queda fuera por tocar «Probar»).
+      const current = await this.accountFromRequest(req);
+      if (current?.verified) {
+        const sample = await isSampleStore(current.merchantId);
+        return {
+          ok: true, reused: true,
+          account: { name: current.name, phone_last4: current.phone.slice(-4), verified: true, sample },
+        };
+      }
       const now = o.now();
       const hourAgo = now.getTime() - 3_600_000;
       while (sampleTimes.length && sampleTimes[0]! < hourAgo) sampleTimes.shift();
-      if (sampleTimes.length >= SAMPLE_STORES_PER_HOUR) {
-        o.log?.({ msg: "sample_store_limit" });
+      const ip = clientIp(req);
+      const mine = (sampleByIp.get(ip) ?? []).filter((t) => t >= hourAgo);
+      if (sampleByIp.size > 10_000) sampleByIp.clear();
+      if (mine.length >= SAMPLE_STORES_PER_IP_HOUR || sampleTimes.length >= SAMPLE_STORES_PER_HOUR) {
+        o.log?.({ msg: "sample_store_limit", per_ip: mine.length >= SAMPLE_STORES_PER_IP_HOUR });
         return reply.code(429).send({ error: "Hay muchas visitas en este momento. Intenta en unos minutos." });
       }
       sampleTimes.push(now.getTime());
+      mine.push(now.getTime());
+      sampleByIp.set(ip, mine);
       const s = await createSampleStore(o.db, now);
       const id = randomUUID();
       await o.db.insert(schema.portalAccounts).values({ id, merchantId: s.merchantId, name: "Invitado", phone: s.phone10, pinHash: null, phoneVerifiedAt: now });
@@ -785,11 +817,13 @@ export class PortalAuth {
       const [acc] = await o.db.select({ pinHash: schema.portalAccounts.pinHash, llaveSub: schema.portalAccounts.llaveSub }).from(schema.portalAccounts).where(eq(schema.portalAccounts.id, a.id));
       const [store] = await o.db.select({ name: schema.merchants.name }).from(schema.merchants).where(eq(schema.merchants.id, a.merchantId));
       const owner = await storeOwner(o.db, a.merchantId);
+      const [m] = await o.db.select({ sample: schema.merchants.sample }).from(schema.merchants).where(eq(schema.merchants.id, a.merchantId));
       return {
         name: a.name,
         phone_last4: a.phone.slice(-4),
         store_name: store?.name ?? null,
-        can_rename_store: !!owner && last10(owner.phone) === last10(a.phone),
+        // La tienda de ejemplo no cambia de nombre: se abre sin verificar a nadie (nada de «BBVA Cobranza»).
+        can_rename_store: !m?.sample && !!owner && last10(owner.phone) === last10(a.phone),
         has_pin: !!acc?.pinHash,
         llave: !!acc?.llaveSub,
       };

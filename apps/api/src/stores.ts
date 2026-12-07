@@ -14,6 +14,8 @@ export interface Store {
   merchantId: string;
   ownerId: string;
   live: boolean;
+  /** Tienda de ejemplo (sin WhatsApp): ver merchants.sample. */
+  sample: boolean;
   gateway: ChargeGateway;
   service: CuadraService;
 }
@@ -23,7 +25,7 @@ export interface StoreRegistryDeps {
   /** Pasarela de la tienda en vivo (pey). Si no hay llave, la simulada. */
   liveGateway: ChargeGateway;
   simulatedGateway: ChargeGateway;
-  build: (s: { merchantId: string; ownerId: string; gateway: ChargeGateway; live: boolean }) => CuadraService;
+  build: (s: { merchantId: string; ownerId: string; gateway: ChargeGateway; live: boolean; sample: boolean }) => CuadraService;
 }
 
 export class StoreRegistry {
@@ -49,7 +51,9 @@ export class StoreRegistry {
     if (!owner) return null;
     const live = m.livePayments && !this.d.liveGateway.simulated;
     const gateway = live ? this.d.liveGateway : this.d.simulatedGateway;
-    return { merchantId, ownerId: owner.id, live, gateway, service: this.d.build({ merchantId, ownerId: owner.id, gateway, live }) };
+    // Una tienda en vivo nunca es de ejemplo (createSampleStore no la marca en vivo); por si acaso, gana "en vivo".
+    const sample = m.sample && !live;
+    return { merchantId, ownerId: owner.id, live, sample, gateway, service: this.d.build({ merchantId, ownerId: owner.id, gateway, live, sample }) };
   }
 }
 

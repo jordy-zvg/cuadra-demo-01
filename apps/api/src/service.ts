@@ -98,6 +98,8 @@ export interface ServiceDeps {
   db: Db;
   merchantId: string;
   ownerId: string;
+  /** Tienda de ejemplo (sin WhatsApp, decisión 7-dic-2026): nunca guarda celulares reales de clientes. */
+  sample?: boolean;
   interpreters: Interpreter[];
   gateway: ChargeGateway;
   verify: AssertionVerifier;
@@ -125,6 +127,8 @@ export interface ServiceDeps {
 export type Provenance = "user_direct" | "user_voice" | "third_party_content";
 
 const id = (p: string) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+/** Celular ficticio (empieza con 0: realPhone10 lo descarta y ningún canal le escribe). */
+const samplePhone = () => `0${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
 const CLABE_IN_TEXT = /\b\d{18}\b/;
 
 export class CuadraService {
@@ -356,13 +360,19 @@ export class CuadraService {
           return;
         }
         const similar = await this.resolve(all, name);
+        // En la tienda de ejemplo nadie verificó nada: un celular real se cambia por uno de prueba.
+        const phone = intent.phone && this.d.sample ? samplePhone() : intent.phone;
         const p = await this.newProposal(
-          { type: "CreateCustomer", name, ...(intent.phone ? { phone: `+52${intent.phone}` } : {}) },
+          { type: "CreateCustomer", name, ...(phone ? { phone: `+52${phone}` } : {}) },
           provenance,
         );
         await this.say(
           "comercio",
-          `Doy de alta a ${name}${intent.phone ? ` con celular ${phoneDisplay(intent.phone)}` : " (sin celular: solo podrás cobrarle con QR)"}.` +
+          `Doy de alta a ${name}${
+            intent.phone && this.d.sample
+              ? " con un celular de prueba (en la tienda de ejemplo no guardo celulares reales)"
+              : intent.phone ? ` con celular ${phoneDisplay(intent.phone)}` : " (sin celular: solo podrás cobrarle con QR)"
+          }.` +
             (similar.ok ? ` Ya tienes a «${similar.row.name}»: si es la misma persona, toca «No».` : "") +
             " ¿Confirmas?",
           confirmButtons(p.id),
@@ -621,7 +631,8 @@ export class CuadraService {
           id: customerId,
           merchantId: this.d.merchantId,
           name: parsed.name,
-          phone: parsed.phone ?? null,
+          // Segunda barrera: en la tienda de ejemplo nunca se guarda un celular real.
+          phone: parsed.phone && this.d.sample && realPhone10(parsed.phone) !== null ? `+52${samplePhone()}` : parsed.phone ?? null,
           // El cliente acepta mensajes por su cuenta (componente #14); hasta entonces no hay recordatorios.
           optIn: false,
           createdAt: this.d.now(),

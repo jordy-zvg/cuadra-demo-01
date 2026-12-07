@@ -52,6 +52,7 @@ const ChatBody = z.object({
 const ActionBody = z.object({ proposal_id: z.string().min(1).max(64) });
 
 export function buildServer(o: ServerOpts): FastifyInstance {
+  const SAMPLE_CHAT_PER_HOUR = 60;
   const app = Fastify({ logger: false, bodyLimit: 256 * 1024 });
 
   // Los webhooks se verifican sobre el cuerpo crudo.
@@ -122,11 +123,24 @@ export function buildServer(o: ServerOpts): FastifyInstance {
 
   registerPasskeyRoutes(app, { db: o.db, registry: o.registry, storeOf, log: o.log, ...o.passkey });
 
+  // Tienda de ejemplo: se abre sin verificar a nadie, así que sus mensajes al intérprete (LLM) tienen
+  // tope por hora. Las tiendas de personas verificadas no cambian.
+  const sampleChat = new Map<string, number[]>();
   app.post("/api/chat", async (req, reply) => {
     const b = ChatBody.safeParse(json(req.body));
     if (!b.success) return reply.code(400).send({ error: "mensaje inválido" });
     const st = await storeOf(req);
     if (!st) return noStore(reply);
+    if (st.sample) {
+      const t = Date.now();
+      const recent = (sampleChat.get(st.merchantId) ?? []).filter((x) => x > t - 3_600_000);
+      if (recent.length >= SAMPLE_CHAT_PER_HOUR) {
+        return reply.code(429).send({ error: "La tienda de ejemplo ya recibió muchos mensajes esta hora. Crea tu cuenta para seguir." });
+      }
+      if (sampleChat.size > 10_000) sampleChat.clear();
+      recent.push(t);
+      sampleChat.set(st.merchantId, recent);
+    }
     await st.service.handleMerchantMessage(b.data.text, b.data.provenance);
     return { ok: true };
   });

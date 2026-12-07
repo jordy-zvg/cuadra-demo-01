@@ -63,9 +63,9 @@ select{font:inherit;font-size:13px;font-weight:600;background:var(--surface-plai
 .panel{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:16px}
 /* Modo escenario: tres cifras que se leen proyectadas; lo contable queda a un clic. */
 .stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.big{background:var(--surface-plain);border:1px solid var(--card-line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow-1);display:flex;flex-direction:column;gap:2px}
+.big{min-width:0;background:var(--surface-plain);border:1px solid var(--card-line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow-1);display:flex;flex-direction:column;gap:2px}
 .big .l{font-size:13px;font-weight:700;color:var(--ink-2)}
-.big .v{font-family:var(--font-head);font-size:clamp(26px,3vw,64px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--heading)}
+.big .v{white-space:nowrap;overflow:hidden;font-family:var(--font-head);font-size:clamp(26px,3vw,64px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--heading)}
 .big.debe .v{color:var(--debt,#8A4B00)} .big.cobrado .v{color:var(--ok)} .big.bloq .v{color:var(--bad)}
 .big .s{font-size:12.5px;color:var(--ink-2)}
 .status{display:flex;flex-wrap:wrap;gap:8px}
@@ -257,7 +257,9 @@ document.body.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   b.disabled = true;
   const a = JSON.parse(b.dataset.act);
-  used.add(actKey(a)); last.comercio = -1; last.cliente = -1;
+  // Solo los botones de un solo uso (Sí/No de una propuesta, simular un pago) quedan como «Listo».
+  if (a.proposal_id || a.kind === "pay") used.add(actKey(a));
+  last.comercio = -1; last.cliente = -1;
   if (a.kind === "confirm") post("/api/confirm", { proposal_id: a.proposal_id });
   else if (a.kind === "cancel") post("/api/cancel", { proposal_id: a.proposal_id });
   else if (a.kind === "pay") post(a.url);
@@ -271,7 +273,7 @@ const KINDS = { PayoutRequest: "Pago a proveedor", CreatePayee: "Alta de proveed
 const PROV = { user_direct: "lo escribió el comercio", user_voice: "nota de voz", third_party_content: "mensaje reenviado o foto" };
 // Botones que ya se tocaron: no se vuelven a activar al redibujar el chat.
 const used = new Set();
-const actKey = (a) => a.proposal_id ? a.kind + ":" + a.proposal_id : a.url || a.text || a.label;
+const actKey = (a) => a.proposal_id ? a.kind + ":" + a.proposal_id : a.kind + ":" + (a.url || "");
 function bubbles(list) {
   return list.map((m) => `<div class="msg ${m.direction}">${esc(plain(m.body))}${
     m.actions && m.actions.length ? `<div class="acts">${m.actions.map((a, i) => a.kind === "qr"
@@ -280,7 +282,18 @@ function bubbles(list) {
       : `<button ${i ? 'class="ghost"' : ""} data-act='${esc(JSON.stringify(a))}'>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`).join("");
 }
 let lastCobrado = null;
-function setBig(id, v, sub) { const el = $("#" + id); el.querySelector(".v").textContent = v; el.querySelector(".s").textContent = sub; }
+// La cifra grande nunca se corta: si no cabe en su tarjeta, la letra se achica hasta que quepa.
+function setBig(id, v, sub) {
+  const el = $("#" + id), n = el.querySelector(".v");
+  n.textContent = v; el.querySelector(".s").textContent = sub;
+  fitBig(n);
+}
+function fitBig(n) {
+  n.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(n).fontSize);
+  while (n.scrollWidth > n.clientWidth && size > 14) { size -= 2; n.style.fontSize = size + "px"; }
+}
+addEventListener("resize", () => document.querySelectorAll(".big .v").forEach(fitBig));
 function paidToast(text) {
   $("#paidToast")?.remove();
   const t = document.createElement("div"); t.id = "paidToast"; t.setAttribute("role", "status");

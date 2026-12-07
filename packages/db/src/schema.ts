@@ -29,6 +29,8 @@ export const merchants = pgTable("merchants", {
   peyBankAccountId: text("pey_bank_account_id"),
   /** Cobra y paga en vivo con el proveedor. Las demás tiendas, en modo simulado. */
   livePayments: boolean("live_payments").notNull().default(false),
+  /** Tienda de ejemplo (sin WhatsApp): sin celulares reales, sin renombrar, fuera de «Lo que debo». */
+  sample: boolean("sample").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
