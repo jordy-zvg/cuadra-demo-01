@@ -5,9 +5,10 @@
  */
 import { randomUUID } from "node:crypto";
 import { and, eq, like, ne } from "drizzle-orm";
+import { abonoIdentificado, fiado } from "@cuadra/core";
 import { realPhone10 } from "./charges.js";
 import type { Db } from "./client.js";
-import { ledgerBalance } from "./ledger-repo.js";
+import { ledgerBalance, postEntries } from "./ledger-repo.js";
 import { charges, customers, merchants, merchantUsers, portalAccounts, riskState } from "./schema.js";
 
 export interface StoreRef {
@@ -130,4 +131,42 @@ export async function debtsOfPhone(db: Db, phone10: string, ownMerchantId: strin
     });
   }
   return out.sort((a, b) => (b.owes_cents > a.owes_cents ? 1 : b.owes_cents < a.owes_cents ? -1 : a.merchant_name.localeCompare(b.merchant_name)));
+}
+
+/**
+ * Tienda de ejemplo (decisión 7-dic-2026): para que el jurado o cualquier visitante pruebe Cuadra sin
+ * WhatsApp. Cada visita recibe una tienda nueva (nadie pisa la de otro), siempre simulada
+ * (livePayments=false: nunca llega a pey en vivo) y con celulares ficticios que empiezan con 0, a los
+ * que nunca se les envía nada; el dueño queda sin verificar, así que ningún canal entrega mensajes.
+ */
+export async function createSampleStore(db: Db, now: Date): Promise<StoreRef & { phone10: string }> {
+  const fake = () => `0${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
+  const phone10 = fake();
+  const ref = await createStore(db, { ownerName: "Invitado", phone10, now });
+  await db.update(merchants).set({ name: "Tienda de ejemplo" }).where(eq(merchants.id, ref.merchantId));
+  const id = (p: string) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  const people = [
+    { name: "Doña Lupe", fiado: [18_500n], paid: false },
+    { name: "Beto Ramírez", fiado: [8_000n], paid: false },
+    { name: "Chela Gómez", fiado: [15_000n], paid: true },
+  ];
+  const yesterday = new Date(now.getTime() - 26 * 3600_000);
+  for (const p of people) {
+    const cid = id("c");
+    await db.insert(customers).values({ id: cid, merchantId: ref.merchantId, name: p.name, phone: `+52${fake()}`, optIn: true, createdAt: yesterday });
+    let n = 0;
+    for (const amount of p.fiado) {
+      n++;
+      const key = `sample:${ref.merchantId}:${cid}:${n}`;
+      await postEntries(db, [fiado({ merchant_id: ref.merchantId, idempotency_key: `${key}:fiado`, amount, customer_id: cid, memo: "Fiado" })]);
+      if (p.paid) {
+        await postEntries(db, [
+          abonoIdentificado({
+            merchant_id: ref.merchantId, idempotency_key: `${key}:abono`, amount, customer_id: cid, customer_balance: amount, memo: "Abono CoDi (ejemplo)",
+          }),
+        ]);
+      }
+    }
+  }
+  return { ...ref, phone10 };
 }

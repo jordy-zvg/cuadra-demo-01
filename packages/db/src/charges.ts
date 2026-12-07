@@ -72,6 +72,8 @@ export interface PublicChargeView {
   status: "open" | "paid" | "expired" | "cancelled";
   channel: "codi_pn" | "codi_qr" | "payment_link" | null;
   expires_at: string | null;
+  /** Cobro de una tienda simulada: no se mueve dinero real. */
+  simulated: boolean;
 }
 
 /**
@@ -90,6 +92,7 @@ export async function publicChargeView(db: Db, token: string, now: Date): Promis
       status: charges.status,
       channel: charges.channel,
       expiresAt: charges.expiresAt,
+      livePayments: merchants.livePayments,
     })
     .from(charges)
     .innerJoin(customers, eq(customers.id, charges.customerId))
@@ -105,6 +108,8 @@ export async function publicChargeView(db: Db, token: string, now: Date): Promis
     status: expired ? "expired" : r.status,
     channel: r.channel ?? null,
     expires_at: r.expiresAt?.toISOString() ?? null,
+    // Tienda sin cobro real (p. ej. la tienda de ejemplo): la página lo dice, para que nadie crea que pagó.
+    simulated: !r.livePayments,
   };
 }
 

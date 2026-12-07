@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "@cuadra/db";
-import { realPhone10, schema, storeForPerson, storeOwner } from "@cuadra/db";
+import { createSampleStore, realPhone10, schema, storeForPerson, storeOwner } from "@cuadra/db";
 import { and, desc, eq, gt, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 
 /**
@@ -17,6 +17,8 @@ const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) =>
 export const SESSION_COOKIE = "cuadra_sesion";
 export const SESSION_DAYS = 30;
 export const MAX_FAILED = 5;
+/** Tiendas de ejemplo nuevas por hora, en todo Cuadra. */
+export const SAMPLE_STORES_PER_HOUR = 120;
 export const LOCK_MINUTES = 15;
 
 export interface AuthOpts {
@@ -44,6 +46,11 @@ export interface AuthOpts {
   };
   /** Log JSON del servidor (sin secretos, sin el código y sin el celular completo). */
   log?: (r: Record<string, unknown>) => void;
+  /**
+   * «Probar la tienda de ejemplo» (por omisión, encendido): una tienda simulada nueva por visita, sin
+   * WhatsApp. false la apaga (SAMPLE_STORE=off).
+   */
+  sampleStore?: boolean;
   now: () => Date;
 }
 
@@ -518,6 +525,28 @@ export class PortalAuth {
       const flags = { needs_shop_code: o.shopCode !== null, llave: o.llave, verification: this.mode };
       if (!a) return reply.code(401).send({ error: "Sin sesión", ...flags });
       return { account: { name: a.name, phone_last4: a.phone.slice(-4), verified: a.verified }, ...flags };
+    });
+
+    // Tienda de ejemplo: entra sin WhatsApp a una tienda simulada nueva (decisión 7-dic-2026). Nunca toca
+    // pey en vivo ni manda mensajes (celulares ficticios, dueño sin verificar). Tope global por hora para
+    // que nadie llene la base: cada tienda deja asientos que no se borran (ledger append-only).
+    const sampleTimes: number[] = [];
+    app.post("/api/auth/demo", async (_req, reply) => {
+      if (o.sampleStore === false) return reply.code(404).send({ error: "La tienda de ejemplo no está disponible." });
+      const now = o.now();
+      const hourAgo = now.getTime() - 3_600_000;
+      while (sampleTimes.length && sampleTimes[0]! < hourAgo) sampleTimes.shift();
+      if (sampleTimes.length >= SAMPLE_STORES_PER_HOUR) {
+        o.log?.({ msg: "sample_store_limit" });
+        return reply.code(429).send({ error: "Hay muchas visitas en este momento. Intenta en unos minutos." });
+      }
+      sampleTimes.push(now.getTime());
+      const s = await createSampleStore(o.db, now);
+      const id = randomUUID();
+      await o.db.insert(schema.portalAccounts).values({ id, merchantId: s.merchantId, name: "Invitado", phone: s.phone10, pinHash: null, phoneVerifiedAt: now });
+      await this.startSession(reply, id);
+      o.log?.({ msg: "sample_store_created", merchant_id: s.merchantId });
+      return { ok: true, account: { name: "Invitado", phone_last4: s.phone10.slice(-4), verified: true, sample: true } };
     });
 
     app.post("/api/auth/register", async (req, reply) => {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import QRCode from "qrcode";
 import {
   PeyApiError,
   type PeyTransaction,
@@ -808,7 +809,10 @@ export class CuadraService {
       template_id: REMINDER_TEMPLATE,
       approved_template_ids: [REMINDER_TEMPLATE],
     });
-    const phone = await customerPhone10(this.d.db, customerId);
+    // En una tienda simulada (p. ej. la tienda de ejemplo, con celulares ficticios que empiezan con 0) la
+    // solicitud también es simulada: no sale nada real, así que basta con que el cliente tenga un celular
+    // anotado. En vivo solo cuenta un celular real.
+    const phone = (await customerPhone10(this.d.db, customerId)) ?? (this.d.gateway.simulated && c.phone ? "0000000000" : null);
     if (policy.allow && !open) return { ok: true, name: c.name, mode: "new", amount: balance, phone, resendOf: null, resendNumber: 0 };
 
     const resendsOf = async (reminderId: string): Promise<number> => {
@@ -1183,7 +1187,7 @@ export class CuadraService {
       ...(plan.resendOf ? { resend_of: plan.resendOf, resend_number: plan.resendNumber } : {}),
     });
     const sim = this.d.gateway.simulated;
-    const simPay: MessageAction[] = pushed && sim ? [{ kind: "pay", label: `Pagar como ${name}`, url: `/api/sim/pay/${chargeId}` }] : [];
+    const simPay: MessageAction[] = pushed && sim ? [{ kind: "pay", label: `Simular que ${name} paga`, url: `/api/sim/pay/${chargeId}` }] : [];
     const validity = `vigente ${PN_TTL_S / 60} min`;
 
     if (plan.mode === "resend") {
@@ -1191,7 +1195,7 @@ export class CuadraService {
       await this.say(
         "comercio",
         sim
-          ? `🔁 Preparé otra vez el cobro de ${amount} para ${name} (${validity}, reenvío ${plan.resendNumber} de ${REMINDER_MAX_RESENDS}). Te aviso cuando pague.`
+          ? `🔁 Preparé otra vez el cobro de ${amount} para ${name} (dinero simulado, reenvío ${plan.resendNumber} de ${REMINDER_MAX_RESENDS}). Toca «Simular que ${name} paga» y verás cómo se anota solo.`
           : `🔁 Le reenvié a ${name} la solicitud CoDi de ${amount} (${validity}, reenvío ${plan.resendNumber} de ${REMINDER_MAX_RESENDS}). ` +
             `Le llega como notificación de la app de su banco. Te aviso cuando pague.`,
         simPay,
@@ -1216,10 +1220,12 @@ export class CuadraService {
       "comercio",
       pushed
         ? sim
-          ? `📨 Preparé el cobro de ${amount} para ${name} (${validity}). Te aviso cuando pague.`
+          ? `📨 Preparé el cobro de ${amount} para ${name} (dinero simulado). Toca «Simular que ${name} paga» y verás cómo se anota solo.`
           : `📨 pey aceptó la solicitud CoDi de ${amount} para ${name} (${validity}). ` +
             `Le llega como notificación de la app de su banco si su celular está registrado en CoDi. Te aviso cuando pague.`
         : `⚠️ ${name} no tiene un celular válido para CoDi. Le dejé el recordatorio con la referencia ${reference}; si está en la tienda, cóbrale con “QR para ${name}”.`,
+      // Tienda simulada: el comercio puede hacer la parte del cliente y ver la página que le llegó.
+      pushed && sim ? [...simPay, { kind: "link", label: "Ver lo que le llegó", url: `/cobro/${publicToken}` }] : undefined,
     );
     return "sent";
   }
@@ -1257,7 +1263,7 @@ export class CuadraService {
     const [merchant] = await this.d.db.select().from(schema.merchants).where(eq(schema.merchants.id, this.d.merchantId));
     const chargeId = id("ch");
     const reference = await newChargeReference(this.d.db, this.d.merchantId);
-    await insertCharge(this.d.db, {
+    const { publicToken } = await insertCharge(this.d.db, {
       id: chargeId,
       merchantId: this.d.merchantId,
       customerId,
@@ -1281,11 +1287,18 @@ export class CuadraService {
         expiresAt: new Date(now.getTime() + QR_TTL_S * 1000),
       });
       const amount = formatMXN(balance);
+      // Tienda simulada: no hay QR de pey, así que se dibuja uno de verdad que abre la página de cobro
+      // del cliente (/cobro/<token>): quien lo escanee ve su cobro, sin dinero real de por medio.
+      const image = qr.image_png_base64
+        ? `data:image/png;base64,${qr.image_png_base64}`
+        : this.d.gateway.simulated
+          ? await QRCode.toDataURL(`${this.d.publicUrl ?? ""}/cobro/${publicToken}`, { margin: 1, width: 480, errorCorrectionLevel: "M" })
+          : null;
       const actions: MessageAction[] = [
         {
           kind: "qr",
           label: "QR CoDi",
-          ...(qr.image_png_base64 ? { url: `data:image/png;base64,${qr.image_png_base64}` } : {}),
+          ...(image ? { url: image } : {}),
           // Para la pantalla de cobro del portal: monto en centavos, a quién y hasta cuándo vale.
           who: c.name,
           amount: balance.toString(),
@@ -1293,7 +1306,7 @@ export class CuadraService {
           expires_at: new Date(now.getTime() + QR_TTL_S * 1000).toISOString(),
         },
       ];
-      if (this.d.gateway.simulated) actions.push({ kind: "pay", label: `Pagar como ${c.name}`, url: `/api/sim/pay/${chargeId}` });
+      if (this.d.gateway.simulated) actions.push({ kind: "pay", label: `Simular que ${c.name} paga`, url: `/api/sim/pay/${chargeId}` });
       await this.say("comercio", `📱 Que ${c.name} escanee este QR con la app de su banco: ${amount}, ref. ${reference}. Vale ${QR_TTL_S / 60} min.`, actions);
     } catch (e) {
       // Un QR que no se le mostró a nadie no se puede pagar: se cancela.
@@ -1376,7 +1389,11 @@ export class CuadraService {
         name: "cuadra_recibo_fiado",
         params: [store?.name ?? "tu tienda", amount, rest],
       });
-      await this.say("comercio", `💰 ${c?.name} pagó ${amount} por CoDi. Conciliado solo${bal > 0n ? `; aún debe ${formatMXN(bal)}` : "; queda en ceros"}.`);
+      await this.say(
+        "comercio",
+        `💰 ${c?.name} pagó ${amount} por CoDi${this.d.gateway.simulated ? " (simulado)" : ""}. Se anotó solo: ` +
+          (bal > 0n ? `aún te debe ${formatMXN(bal)}.` : "ya no te debe nada."),
+      );
       const s = await this.n2bis();
       if (s && s.level !== "ok") await this.say("comercio", `📈 ${s.message}`);
     } else {

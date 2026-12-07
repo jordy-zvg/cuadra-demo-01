@@ -194,6 +194,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .qp-ref{font-weight:600}
 .qrpay.vencido .qr{opacity:.2}
 .qrpay.vencido .qp-exp{background:var(--bad-bg);color:var(--bad)}
+/* «¡Pagado!»: el momento que se ve en la demo. Grande, verde, con el monto. */
+.paid-screen{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.4rem;padding:1.6rem 1rem 1.2rem;margin-bottom:1rem;border-radius:var(--r-xl);background:var(--ok-bg, #E3F4EA);color:var(--ok)}
+.paid-screen .ico{width:5rem;height:5rem;animation:pop .45s ease-out}
+.paid-screen h1{margin:.2rem 0 0;font-family:var(--font-head);font-size:2.4rem;font-weight:800;color:var(--ok)}
+.paid-screen .paid-v{font-family:var(--font-head);font-size:3.2rem;font-weight:800;line-height:1.05;color:var(--heading)}
+.paid-screen .paid-who{margin:.2rem 0 0;font-size:1.15rem;color:var(--ink)}
+.paid-screen .paid-sim{margin:.4rem 0 0;font-size:.85rem;color:var(--ink-2)}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.paid-screen .ico{animation:none}}
 .qp-paid{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:1.4rem .5rem .6rem;color:var(--ok)}
 .qp-paid .ico{width:3.4rem;height:3.4rem}
 .qp-paid b{font-family:var(--font-head);font-size:1.6rem;font-weight:800}
@@ -279,6 +288,10 @@ button,.opt,.keys button{touch-action:manipulation}
    Celular: la misma banda con el saludo y los botones abajo. Laptop: dos paneles, la marca a la
    izquierda y el paso a la derecha (como los portales de los bancos), sin estirar la versión de celular. */
 .auth-aside,.wide-only{display:none}
+/* Tienda simulada: siempre se dice que el dinero no es real. */
+.sim-band{display:flex;align-items:center;justify-content:center;gap:.45rem;margin:0;padding:.45rem var(--gut);background:#FFF4D6;color:#5A4100;font-size:.9rem;font-weight:600;text-align:center}
+.sim-band .ico{width:1.1rem;height:1.1rem;flex:none}
+.try-note{margin:.35rem 0 1rem;color:var(--ink-2);font-size:.88rem;text-align:center}
 .secure{display:flex;align-items:flex-start;gap:.45rem;width:fit-content;max-width:100%;margin:1.4rem auto 0;color:var(--ink-2);font-size:.85rem;line-height:1.35;text-wrap:balance}
 .secure .ico{width:1.15rem;height:1.15rem;color:var(--glyph);flex:none;margin-top:.02rem}
 .legal{display:flex;align-items:center;justify-content:center;width:fit-content;min-height:2.75rem;margin:.3rem auto 0;color:var(--ink-2);font-size:.85rem;text-decoration:underline;text-underline-offset:3px}
@@ -350,6 +363,7 @@ button,.opt,.keys button{touch-action:manipulation}
     <li><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg><span>Cuadra nunca guarda tu dinero.</span></li>
   </ul>
 </aside>
+<p class="sim-band" id="simBand" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg><span>Tienda de prueba · el dinero es simulado</span></p>
 <main class="sheet" id="app"></main>
 <div class="sr" id="say" aria-live="assertive"></div>
 
@@ -408,6 +422,7 @@ async function load() {
   if (!r.ok) throw new Error("estado " + r.status);
   state = await r.json();
   renderBell();
+  $("#simBand").hidden = !state.simulated;
   return state;
 }
 let payeesCache = null;
@@ -1012,13 +1027,25 @@ function qrPay(q, replies) {
     ${sim ? `<button class="go btn btn--block" type="button" id="qp-sim">${esc(sim.label)}</button>` : ""}
     <button class="go soft btn btn--outline btn--block" type="button" data-nav="home">${ic("home")}Volver al inicio</button>`;
   $("#say").textContent = `${q.who}, tu saldo es ${mxn(q.amount)}. Escanea el código con la app de tu banco.`;
-  const s = $("#qp-sim"); if (s) s.onclick = () => { s.disabled = true; act(sim); };
+  // Tienda simulada: el comercio hace la parte del cliente sin salir de esta pantalla.
+  const s = $("#qp-sim");
+  if (s) s.onclick = async () => {
+    s.disabled = true;
+    try {
+      const r = await fetch(sim.url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      checkAuth(r);
+      if (!r.ok && r.status !== 409) throw new Error(String(r.status));
+      await load();
+      if ((state.charges || []).some((c) => c.reference === q.reference && c.status === "paid")) paid();
+      else s.disabled = false;
+    } catch (e) { if (!(e instanceof NeedLogin)) s.disabled = false; }
+  };
   const box = app.querySelector(".qrpay"), cd = $("#qp-cd");
   let n = 0, done = false;
   const paid = () => {
-    done = true; box.classList.add("pagado");
-    app.querySelector(".qp-code").innerHTML = `<div class="qp-paid">${ic("check_circle")}<b>¡Pagado!</b><span>Ya quedó anotado en la cuenta de ${esc(q.who)}.</span></div>`;
-    $("#say").textContent = `Pagado. Ya quedó anotado en la cuenta de ${q.who}.`;
+    if (done) return;
+    done = true; clearInterval(pollTimer);
+    celebrate({ who: q.who, amount: q.amount });
   };
   const tick = async () => {
     if (done) return;
@@ -1034,6 +1061,35 @@ function qrPay(q, replies) {
   };
   tick();
   pollTimer = setInterval(tick, 1000);
+}
+
+/**
+ * «¡Pagado!» a pantalla completa: palomita, monto grande, cuánto queda debiendo y qué sigue. Vibra en los
+ * celulares que lo permiten. Lee el saldo de /api/state (lo que diga el servidor, nunca la pantalla).
+ */
+async function celebrate({ who, amount, extra = [] }) {
+  clearInterval(pollTimer); pollTimer = null;
+  try { await load(); } catch {}
+  const c = (state?.customers || []).find((x) => x.name === who);
+  const owes = c ? BigInt(c.owes) : null;
+  const rest = owes === null ? "Ya quedó anotado." : owes > 0n ? `Aún te debe ${mxn(owes)}.` : "Ya no te debe nada.";
+  app.innerHTML = `
+    <section class="paid-screen" role="status">
+      ${ic("check_circle")}
+      <h1>¡Pagado!</h1>
+      <div class="paid-v money">${esc(mxn(amount))}</div>
+      <p class="paid-who">${esc(who)} te pagó por CoDi. ${esc(rest)}</p>
+      ${state?.simulated ? `<p class="paid-sim">Dinero simulado: es una tienda de prueba.</p>` : ""}
+    </section>
+    ${extra.map((m) => `<div class="reply card ${tone(m.body)}"><div class="from"><img src="/logo.svg" alt="">Cuadra dice:</div>${esc(plain(noEmoji(m.body)))}</div>`).join("")}
+    ${navigator.share ? `<button class="go btn btn--block" type="button" id="share">${ic("send")}Compartir recibo</button>` : ""}
+    <button class="go soft btn btn--outline btn--block" type="button" id="again">${ic("payments")}Cobrarle a alguien más</button>
+    <button class="go soft btn btn--outline btn--block" type="button" data-nav="home">${ic("home")}Volver al inicio</button>`;
+  try { navigator.vibrate?.([80, 60, 160]); } catch {}
+  $("#say").textContent = `Pagado. ${who} te pagó ${mxn(amount)}. ${rest}`;
+  const sh = $("#share");
+  if (sh) sh.onclick = () => navigator.share({ title: "Recibo de Cuadra", text: `Recibo de ${state?.merchant?.name || "la tienda"}: ${who} pagó ${mxn(amount)} por CoDi. ${rest}` }).catch(() => {});
+  $("#again").onclick = () => go("cobrar");
 }
 
 // Quita los códigos de regla “(R05)”: sirven al equipo, no a quien usa el portal.
@@ -1054,6 +1110,9 @@ SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
   // Cobro con QR: pantalla propia, pensada para voltear el celular hacia el cliente.
   const qrA = replies.flatMap((m) => m.actions || []).find((a) => a.kind === "qr" && a.amount);
   if (qrA) { qrPay(qrA, replies); return; }
+  // Llegó un pago («💰 Doña Lupe pagó $185.00 por CoDi…»): se celebra en grande.
+  const pago = replies.map((m) => /^💰 (.+?) pagó \$([\d,]+(?:\.\d{1,2})?)/.exec(m.body)).find(Boolean);
+  if (pago) { celebrate({ who: pago[1], amount: String(Math.round(Number(pago[2].replace(/,/g, "")) * 100)), extra: replies.filter((m) => !m.body.startsWith("💰")) }); return; }
   const actions = [];
   const cards = replies.map((m) => {
     const acts = (m.actions || []).map((a) => { actions.push(a); return actionHtml(a, actions.length - 1, m.body); }).join("");
@@ -1177,9 +1236,11 @@ SCREENS.verificar = async (arg) => {
   if (r.method === "code_from_phone" && r.code) return verifyFromPhone(r);
   app.innerHTML = `<h1>Un momento</h1><p class="lead">${esc(r.error || "No pudimos preparar tu código.")}</p>
     <button class="go btn btn--block" type="button" id="again">${ic("refresh")}Intentar otra vez</button>
+    ${tryLink}
     <button class="link" type="button" id="out">Salir</button>`;
   $("#again").onclick = () => go("verificar", { method }, false);
   $("#out").onclick = () => logout();
+  { const t = $("#try"); if (t) t.onclick = probar; }
 };
 
 /** Escribir el código que llegó por WhatsApp. Se manda solo al completar 6 números. */
@@ -1197,6 +1258,7 @@ function verifyByCode(r, resent) {
     <p class="tip-small" id="otp-help">Vence en 10 minutos. No se lo des a nadie: Cuadra nunca te lo va a pedir.</p>
     <button class="link" type="button" id="resend" disabled></button>
     <button class="link" type="button" id="other">¿No te llega? Mándanos tú un código por WhatsApp</button>
+    ${tryLink}
     <button class="link" type="button" id="out">Salir</button>`;
   const input = $("#otp"), ok = $("#otp-ok"), resendBtn = $("#resend");
   let busy = false, tried = "";
@@ -1246,6 +1308,7 @@ function verifyByCode(r, resent) {
   resendBtn.onclick = () => go("verificar", { resend: true }, false);
   $("#other").onclick = () => go("verificar", { method: "code_from_phone" }, false);
   $("#out").onclick = () => { clearInterval(verifyTimer); logout(); };
+  { const t = $("#try"); if (t) t.onclick = probar; }
   input.focus();
 }
 
@@ -1268,6 +1331,7 @@ function verifyFromPhone(r) {
     <button class="go soft btn btn--outline btn--block" type="button" id="check">${ic("check_circle")}Ya lo mandé</button>
     <button class="link" type="button" id="new">Pedir otro código</button>
     ${r.reason ? "" : `<button class="link" type="button" id="to-phone">Mejor mándenme el código a mí</button>`}
+    ${tryLink}
     <button class="link" type="button" id="out">Salir</button>`;
   const check = async () => {
     try {
@@ -1281,6 +1345,7 @@ function verifyFromPhone(r) {
   $("#new").onclick = () => go("verificar", { method: "code_from_phone" }, false);
   const tp = $("#to-phone"); if (tp) tp.onclick = () => go("verificar", { method: "code_to_phone" }, false);
   $("#out").onclick = () => { clearInterval(verifyTimer); logout(); };
+  { const t = $("#try"); if (t) t.onclick = probar; }
   verifyTimer = setInterval(() => { if (!document.hidden) check(); }, 3000);
 }
 
@@ -1291,7 +1356,9 @@ SCREENS.bienvenida = () => {
     <p class="slogan">Fía, cobra y paga sin perder la&nbsp;cuenta.</p>
     <p class="wide-only">Entra con tu celular y tu NIP.</p></section>
     <div class="sheet">
-    <button class="go btn btn--block" type="button" id="in">Entrar</button>
+    <button class="go btn btn--block" type="button" id="try">${ic("storefront")}Probar la tienda de ejemplo</button>
+    <p class="try-note">Sin registrarte ni WhatsApp. El dinero es simulado.</p>
+    <button class="go soft btn btn--outline btn--block" type="button" id="in">Entrar</button>
     <button class="go soft btn btn--outline btn--block" type="button" id="new">Crear mi cuenta</button>
     ${llaveMode === "demo" ? `<button class="go soft btn btn--tertiary btn--block" type="button" id="llave">${ic("key")}<span>Entrar con Llave CDMX</span></button>` : ""}
     <p class="secure">${ic("lock")}<span>Tu cuenta se protege con tu NIP y tu celular.</span></p>
@@ -1308,7 +1375,28 @@ SCREENS.bienvenida = () => {
   };
   $("#in").onclick = () => go("celular", { mode: "entrar" });
   $("#new").onclick = () => go("nombre", {});
+  $("#try").onclick = probar;
 };
+
+// Tienda de ejemplo: una tienda simulada nueva, sin registro ni WhatsApp (nunca dinero real). La cuenta
+// no se recuerda en este teléfono: al salir se vuelve a la bienvenida.
+async function probar() {
+  app.innerHTML = `<div class="wait"><div class="spin"></div>Abriendo la tienda de ejemplo…</div>`;
+  try {
+    const r = await authPost("/api/auth/demo", {});
+    if (!r.ok) {
+      app.innerHTML = `<h1>Un momento</h1><p class="lead">${esc(r.error || "No pudimos abrir la tienda de ejemplo.")}</p>
+        <button class="go btn btn--block" type="button" id="again">${ic("refresh")}Intentar otra vez</button>
+        <button class="link" type="button" data-nav="bienvenida">Regresar</button>`;
+      $("#again").onclick = probar;
+      return;
+    }
+    store.set("cuadra.cuenta", "");
+    me = r.account; history_.length = 0;
+    home();
+  } catch { offline(probar); }
+}
+const tryLink = `<button class="link" type="button" id="try">Mientras tanto, prueba la tienda de ejemplo</button>`;
 
 SCREENS.celular = (arg) => {
   const reg = arg.mode === "registro";
@@ -1453,11 +1541,13 @@ async function start() {
     const data = await r.json().catch(() => ({}));
     needsShopCode = !!data.needs_shop_code;
     llaveMode = data.llave || "off";
-    if (r.ok) return signedIn(data.account, "");
+    if (r.ok && !new URLSearchParams(location.search).has("probar")) return signedIn(data.account, "");
     // Enlaces directos desde la landing: /login?registro abre el registro y /login?entrar el celular
     // (si este teléfono ya recuerda la cuenta, se pide solo el NIP). "Regresar" lleva a la bienvenida.
     const q = new URLSearchParams(location.search);
     const rem = remembered();
+    // /login?probar (botón de la landing): directo a la tienda de ejemplo.
+    if (q.has("probar")) { history.replaceState(history.state, "", location.pathname); history_.length = 0; return probar(); }
     if (q.has("registro") || (q.has("entrar") && !(rem && !rem.llave))) {
       history.replaceState(history.state, "", location.pathname);
       history_.length = 0; go("bienvenida", null, false);

@@ -38,6 +38,8 @@ main{max-width:30rem;margin:0 auto;padding:20px 16px 32px;display:flex;flex-dire
 .state.bad{color:var(--bad)}
 .safe{display:flex;gap:8px;align-items:flex-start;margin:6px 0 0;color:var(--ink-2);font-size:14px}
 .safe .ico{color:var(--glyph);margin-top:2px}
+.sim-band{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 14px;border-radius:12px;background:#FFF4D6;color:#5A4100;font-size:15px}
+.sim-band .ico{flex:none;margin-top:2px}
 footer{text-align:center;font-size:14px;color:var(--ink-2)}
 footer a{color:var(--link)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pay{border:1px solid var(--line)}}
@@ -66,7 +68,7 @@ function head(v) {
     <p class="who">${esc(v.who)}, ${lead}</p>
     <div class="v money money--big">${esc(mxn(v.amount))}</div>
     <p class="ref">Referencia ${esc(v.reference)}</p>
-  </section>`;
+  </section>${v.simulated ? `<p class="sim-band">${ic("info")}<span><b>Cobro de prueba.</b> Es una tienda de ejemplo: no se mueve dinero real.</span></p>` : ""}`;
 }
 
 function body(v) {

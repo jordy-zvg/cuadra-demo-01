@@ -164,7 +164,9 @@ async function main(): Promise<void> {
     portalAuth: { shopCode: env("PORTAL_SHOP_CODE") ?? null, secureCookies: publicUrl?.startsWith("https://") ?? false,
       // Llave CDMX: solo modo demo (simulado) mientras no haya alta con la ADIP. LLAVE_CDMX=off lo quita.
       llave: env("LLAVE_CDMX") === "off" ? "off" : "demo",
-      verification: { mode: verificationMode, waNumber, ...(sendCode ? { sendCode } : {}) } },
+      verification: { mode: verificationMode, waNumber, ...(sendCode ? { sendCode } : {}) },
+      // «Probar la tienda de ejemplo»: SAMPLE_STORE=off la quita.
+      sampleStore: env("SAMPLE_STORE") !== "off" },
     passkey: { rpID, origins, now: () => new Date() },
     log,
     ...(whatsapp ? { whatsapp } : {}),

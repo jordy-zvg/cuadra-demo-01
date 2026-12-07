@@ -123,7 +123,7 @@ describe("isPublicPath", () => {
 
 type AppOpts = {
   shopCode?: string | null; secureCookies?: boolean; demoPassword?: string | null; llave?: "demo" | "off"; verification?: "whatsapp" | "off";
-  sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number;
+  sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number; sampleStore?: boolean;
 };
 
 /** Un servidor sobre la DB dada (dos servidores con la misma DB = dos procesos de la API). */
@@ -138,6 +138,7 @@ function serverOn(db: Awaited<ReturnType<typeof createTestDb>>["db"], now: () =>
     demoPassword: opts.demoPassword ?? null, log: (r) => logs.push(r),
     portalAuth: {
       shopCode: opts.shopCode ?? null, secureCookies: opts.secureCookies ?? false, llave: opts.llave ?? "off", now,
+      ...(opts.sampleStore !== undefined ? { sampleStore: opts.sampleStore } : {}),
       ...(opts.verification
         ? {
             verification: {
@@ -982,5 +983,40 @@ describe("perfil: cambios básicos de la cuenta", () => {
     for (let i = 0; i < 4; i++) expect((await pin("9753")).statusCode).toBe(403);
     expect((await pin("9753")).json().error).toMatch(/espera 15 minutos/);
     expect((await pin("2580")).statusCode).toBe(429);
+  });
+});
+
+
+describe("tienda de ejemplo (sin registro ni WhatsApp)", () => {
+  const demo = (s: Server) => s.inject({ method: "POST", url: "/api/auth/demo", payload: {} });
+
+  it("abre una tienda simulada nueva con datos de ejemplo, ya verificada, aunque la verificación esté prendida", async () => {
+    const a = await app({ verification: "whatsapp", sendCode: async () => { throw new Error("no debe mandarse nada"); } });
+    const r = await demo(a.server);
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ ok: true, account: { verified: true, sample: true } });
+    const cookie = cookieOf(r);
+    const st = await a.server.inject({ url: "/api/state", headers: { cookie } });
+    expect(st.statusCode).toBe(200);
+    const state = st.json() as { simulated: boolean; merchant: { id: string; name: string }; customers: Array<{ name: string; owes: string }> };
+    expect(state.simulated).toBe(true);
+    expect(state.merchant.name).toBe("Tienda de ejemplo");
+    expect(state.customers.map((c) => [c.name, c.owes]).sort()).toEqual([["Beto Ramírez", "8000"], ["Chela Gómez", "0"], ["Doña Lupe", "18500"]]);
+    // Nunca dinero real ni mensajes reales: tienda sin cobro en vivo, dueño sin verificar y celulares ficticios.
+    const [m] = await a.db.select().from(schema.merchants).where(eq(schema.merchants.id, state.merchant.id));
+    expect(m!.livePayments).toBe(false);
+    const owners = await a.db.select().from(schema.merchantUsers).where(eq(schema.merchantUsers.merchantId, state.merchant.id));
+    expect(owners.map((o) => [o.phoneVerified, /^\+520\d{9}$/.test(o.phone)])).toEqual([[false, true]]);
+    const custs = await a.db.select().from(schema.customers).where(eq(schema.customers.merchantId, state.merchant.id));
+    expect(custs.every((c) => /^\+520\d{9}$/.test(c.phone ?? ""))).toBe(true);
+    // Cada visita, su propia tienda: nadie pisa la de otro.
+    const r2 = await demo(a.server);
+    const st2 = (await a.server.inject({ url: "/api/state", headers: { cookie: cookieOf(r2) } })).json() as { merchant: { id: string } };
+    expect(st2.merchant.id).not.toBe(state.merchant.id);
+  });
+
+  it("se puede apagar (SAMPLE_STORE=off)", async () => {
+    const a = await app({ sampleStore: false });
+    expect((await demo(a.server)).statusCode).toBe(404);
   });
 });

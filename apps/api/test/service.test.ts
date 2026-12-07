@@ -391,7 +391,7 @@ describe("modo simulado", () => {
     expect(await ledgerBalance(f.db, M, "1100")).toBe(18500n);
   });
 
-  it("sin cuenta conectada, un cliente nuevo (sin permiso de mensajes) también recibe su cobro: no sale nada real", async () => {
+  it("sin cuenta conectada, un cliente nuevo (sin permiso de mensajes) también recibe su cobro: no sale nada real y se dice que es simulado", async () => {
     const f = await setup((db) => new SimulatedGateway(db));
     await f.svc.handleMerchantMessage("Agrega a Rosa, 5598765432");
     await f.svc.confirm(await f.lastAction());
@@ -400,11 +400,14 @@ describe("modo simulado", () => {
     await f.svc.handleMerchantMessage("Cóbrale a Rosa");
     await f.svc.confirm(await f.lastAction());
     const m = (await f.msgs()).at(-1)!;
-    expect(m.body).toMatch(/Preparé el cobro de \$40\.00 para Rosa/);
-    expect(m.body).not.toMatch(/simulad/i);
+    expect(m.body).toBe("📨 Preparé el cobro de $40.00 para Rosa (dinero simulado). Toca «Simular que Rosa paga» y verás cómo se anota solo.");
+    // El comercio hace la parte del cliente y ve la página que le llegó (decisión 7-dic-2026: en una tienda
+    // simulada siempre se dice que el dinero no es real; la tienda en vivo nunca lo dice).
+    expect(m.actions?.map((a) => [a.kind, a.label])).toEqual([["pay", "Simular que Rosa paga"], ["link", "Ver lo que le llegó"]]);
+    expect(m.actions?.[1]?.url).toMatch(/^\/cobro\/[A-Za-z0-9_-]{22}$/);
     // A Rosa no se le manda ningún mensaje (no ha aceptado recibirlos).
     const [rosa] = await f.db.select().from(schema.customers).where(eq(schema.customers.name, "Rosa"));
-    expect((await f.msgs(rosa!.id)).some((x) => x.actions?.some((a) => a.kind === "pay" && a.label === "Pagar como Rosa"))).toBe(true);
+    expect((await f.msgs(rosa!.id)).some((x) => x.actions?.some((a) => a.kind === "pay" && a.label === "Simular que Rosa paga"))).toBe(true);
   });
 });
 
@@ -530,11 +533,15 @@ describe("enlace público del cobro (/cobro/<token>)", () => {
     const [ch] = await f.db.select().from(schema.charges).where(eq(schema.charges.customerId, "c_lupe"));
     expect(ch!.publicToken).toBe(token);
 
+    await f.db.update(schema.merchants).set({ livePayments: true }).where(eq(schema.merchants.id, M));
     const open = await publicChargeView(f.db, token, NOW);
     expect(open).toEqual({
       store: expect.any(String), who: "Doña Lupe", amount: "18500", reference: ch!.reference,
-      status: "open", channel: "codi_pn", expires_at: ch!.expiresAt!.toISOString(),
+      status: "open", channel: "codi_pn", expires_at: ch!.expiresAt!.toISOString(), simulated: false,
     });
+    // En una tienda sin cobro real, la página dice que es de prueba.
+    await f.db.update(schema.merchants).set({ livePayments: false }).where(eq(schema.merchants.id, M));
+    expect((await publicChargeView(f.db, token, NOW))!.simulated).toBe(true);
     // Nada de celular, CLABE ni ids internos.
     expect(JSON.stringify(open)).not.toMatch(/5512345678|ch_|c_lupe|m_esquina/);
     expect((await publicChargeView(f.db, token, new Date(NOW.getTime() + 10 * 60_000)))!.status).toBe("expired");

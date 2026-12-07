@@ -40,6 +40,8 @@ export interface ServerOpts {
     now?: () => Date;
     /** Verificación del celular por WhatsApp (ver auth.ts). Sin esto, apagada. */
     verification?: { mode: "whatsapp" | "off"; waNumber: string | null; sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number };
+    /** «Probar la tienda de ejemplo» (por omisión, encendido). */
+    sampleStore?: boolean;
   };
 }
 
@@ -78,6 +80,7 @@ export function buildServer(o: ServerOpts): FastifyInstance {
     secureCookies: o.portalAuth.secureCookies,
     llave: o.portalAuth.llave ?? "off",
     ...(o.portalAuth.verification ? { verification: o.portalAuth.verification } : {}),
+    ...(o.portalAuth.sampleStore !== undefined ? { sampleStore: o.portalAuth.sampleStore } : {}),
     now: o.portalAuth.now ?? (() => new Date()),
     log: o.log,
   });
