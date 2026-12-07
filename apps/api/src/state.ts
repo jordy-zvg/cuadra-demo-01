@@ -95,8 +95,11 @@ export async function panelState(db: Db, merchantId: string, opts: { gateway: st
   const paidCash = BigInt(String(td.cash ?? "0"));
 
   const t = (totals as unknown as { rows: Array<Record<string, unknown>> }).rows[0] ?? {};
+  // Para las sugerencias del panel: el pago a proveedor solo se sugiere si la tienda tiene proveedores.
+  const payeeRows = await db.select({ id: schema.payees.id }).from(schema.payees).where(eq(schema.payees.merchantId, merchantId));
   return {
     merchant: { id: merchantId, name: merchant?.name },
+    payees_count: payeeRows.length,
     gateway: opts.gateway,
     simulated: opts.simulated,
     risk: { kill_switch: risk?.killSwitch ?? false, frozen: risk?.reconciliationMismatch ?? false },

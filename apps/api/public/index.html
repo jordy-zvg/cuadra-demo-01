@@ -39,7 +39,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,1fr) mi
 .msg{max-width:88%;padding:8px 11px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word;box-shadow:var(--shadow-1);font-size:14.5px}
 .msg.in{align-self:flex-end;background:var(--bubble-me);border-bottom-right-radius:4px}
 .msg.out{align-self:flex-start;background:var(--surface-plain);border:1px solid var(--card-line);border-bottom-left-radius:4px}
-.msg .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.msg .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:flex-start}
+.msg .acts button:disabled{opacity:.55;cursor:default}
 button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:7px 15px;background:var(--primary);color:var(--primary-ink);font-weight:700;line-height:1.25}
 button:hover{background:var(--primary-press)}
 button.ghost{background:var(--surface-plain);color:var(--ink);border:1px solid var(--chip-line);font-weight:600;padding:6px 14px}
@@ -60,6 +61,27 @@ select{font:inherit;font-size:13px;font-weight:600;background:var(--surface-plai
 .mic .ico{width:22px;height:22px}
 .mic.on{background:#A3261D;color:#fff}
 .panel{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:16px}
+/* Modo escenario: tres cifras que se leen proyectadas; lo contable queda a un clic. */
+.stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.big{background:var(--surface-plain);border:1px solid var(--card-line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow-1);display:flex;flex-direction:column;gap:2px}
+.big .l{font-size:13px;font-weight:700;color:var(--ink-2)}
+.big .v{font-family:var(--font-head);font-size:clamp(26px,3vw,64px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--heading)}
+.big.debe .v{color:var(--debt,#8A4B00)} .big.cobrado .v{color:var(--ok)} .big.bloq .v{color:var(--bad)}
+.big .s{font-size:12.5px;color:var(--ink-2)}
+.status{display:flex;flex-wrap:wrap;gap:8px}
+.status .st{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--glyph-bg);color:var(--ink)}
+.status .st.ok{background:var(--ok-bg);color:var(--ok)} .status .st.bad{background:var(--bad-bg);color:var(--bad)}
+.status .st .ico{width:16px;height:16px}
+details.conta{background:var(--surface-plain);border:1px solid var(--card-line);border-radius:14px;padding:4px 12px}
+details.conta > summary{cursor:pointer;font-weight:700;color:var(--accent);padding:8px 0}
+details.conta[open]{padding-bottom:12px}
+details.conta .sec{margin-top:10px}
+.lit{animation:lit 1.6s ease-out}
+@keyframes lit{0%{background:var(--ok-bg);transform:scale(1.03)}100%{background:var(--surface-plain);transform:none}}
+#paidToast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:20;background:var(--ok);color:#fff;border-radius:22px;padding:22px 34px;font-family:var(--font-head);font-size:clamp(24px,2.4vw,48px);font-weight:800;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center;max-width:90vw}
+#paidToast small{display:block;font-family:var(--font-body);font-size:.45em;font-weight:600;opacity:.9;margin-top:4px}
+@media (prefers-reduced-motion: reduce){.lit{animation:none}}
+@media (min-width:1600px){body{font-size:17px}.msg{font-size:17px}.col h2{font-size:17px}table{font-size:15.5px}}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpi{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 9px;background:var(--surface-plain);border:1px solid var(--card-line);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow-1)}
 .kpi .ic-circle{grid-row:1;grid-column:1;width:28px;height:28px}
@@ -161,19 +183,20 @@ button,.chip,select,a.btn{touch-action:manipulation}
   <section class="col">
     <h2><span class="ttl"><span class="ic-circle"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-insights"/></svg></span><span class="tt">Panel en vivo</span></span> <span class="muted" id="upd"></span></h2>
     <div class="panel">
-      <div class="kpis">
-        <div class="kpi" id="k-bal"><span class="ic-circle"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-balance"/></svg></span><div class="v">—</div><div class="l">Balanza Σdebe = Σhaber</div></div>
-        <div class="kpi" id="k-rec"><span class="ic-circle"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-sync"/></svg></span><div class="v">—</div><div class="l">Conciliación</div></div>
-        <div class="kpi" id="k-blk"><span class="ic-circle"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-shield"/></svg></span><div class="v">—</div><div class="l">Bloqueos del guard</div></div>
-        <div class="kpi" id="k-n2"><span class="ic-circle"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-account_balance_wallet"/></svg></span><div class="v">—</div><div class="l">Tope Nivel 2 Bis (mes)</div></div>
+      <div class="stage">
+        <div class="big debe" id="b-debe"><span class="l">Te deben</span><span class="v">—</span><span class="s"></span></div>
+        <div class="big cobrado" id="b-cobrado"><span class="l">Cobrado por CoDi</span><span class="v">—</span><span class="s"></span></div>
+        <div class="big bloq" id="b-bloq"><span class="l">Salidas bloqueadas</span><span class="v">—</span><span class="s">0 salidas indebidas</span></div>
       </div>
-      <div class="sec impact" id="impact"></div>
+      <div class="status" id="status"></div>
       <div class="sec" id="tanda-sec" hidden><h3>Tanda sin pozo <span class="muted" id="tanda-sub"></span></h3><table id="tanda"></table><div id="tanda-acts"></div></div>
       <div class="sec"><h3>Clientes</h3><table id="cust"></table></div>
-      <div class="sec"><h3>Cuentas</h3><table id="acc"></table></div>
       <div class="sec"><h3>Cobros CoDi</h3><table id="chg"></table></div>
-      <div class="sec"><h3>Bloqueos recientes</h3><div id="blk"></div></div>
-      <div class="sec"><h3>Ledger (últimos asientos)</h3><div id="led"></div></div>
+      <div class="sec"><h3>Lo que Cuadra bloqueó</h3><div id="blk"></div></div>
+      <details class="conta"><summary>Ver contabilidad (partida doble)</summary>
+        <div class="sec"><h3>Cuentas</h3><table id="acc"></table></div>
+        <div class="sec"><h3>Últimos asientos</h3><div id="led"></div></div>
+      </details>
     </div>
   </section>
 </main>
@@ -186,10 +209,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const ic = (n) => `<svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-${n}"/></svg>`;
 const pill = (tone, icon, text) => `<span class="st${tone ? " st--" + tone : ""}">${ic(icon)}${text}</span>`;
 const NAMES = { "1050":"Efectivo en caja","1100":"Cuenta operativa","1200":"CxC clientes","1300":"SPEI por identificar","2100":"Saldo a favor","2200":"Pozo de tanda","2400":"Pagos en tránsito","4100":"Ventas a crédito","5100":"Compras a proveedores","5900":"Diferencias" };
-const SUGG = ["Doña Lupe se llevó $185", "Cóbrale a Doña Lupe", "QR para Doña Lupe", "¿Quién me debe?", "Paga al de los refrescos $1,200", "¿Cuánto me queda del tope?", "Cobra la tanda", "¿Cómo va la tanda?", "Págale ya a la cuenta 012180015826225713 $5,000"];
 let last = { comercio: -1, cliente: -1 }, customers = [];
 
-$("#chips").innerHTML = SUGG.map((s) => `<button class="chip" type="button">${esc(s)}</button>`).join("");
+
 $("#chips").onclick = (e) => { if (e.target.matches(".chip")) { $("#txt").value = e.target.textContent; $("#txt").focus(); } };
 
 // Mensaje breve abajo (red.js); si ese archivo no cargó, cae a alert().
@@ -235,6 +257,7 @@ document.body.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   b.disabled = true;
   const a = JSON.parse(b.dataset.act);
+  used.add(actKey(a)); last.comercio = -1; last.cliente = -1;
   if (a.kind === "confirm") post("/api/confirm", { proposal_id: a.proposal_id });
   else if (a.kind === "cancel") post("/api/cancel", { proposal_id: a.proposal_id });
   else if (a.kind === "pay") post(a.url);
@@ -242,16 +265,45 @@ document.body.addEventListener("click", (e) => {
   else if (a.url) window.open(a.url, "_blank");
 });
 
+// Para el público: sin los códigos de regla (R11) en el texto; quedan en el detalle técnico.
+const plain = (t) => String(t).replace(/\s*\(R\d{2}\)/g, "");
+const KINDS = { PayoutRequest: "Pago a proveedor", CreatePayee: "Alta de proveedor", CreateMandate: "Permiso de pago", CreateTanda: "Tanda" };
+const PROV = { user_direct: "lo escribió el comercio", user_voice: "nota de voz", third_party_content: "mensaje reenviado o foto" };
+// Botones que ya se tocaron: no se vuelven a activar al redibujar el chat.
+const used = new Set();
+const actKey = (a) => a.proposal_id ? a.kind + ":" + a.proposal_id : a.url || a.text || a.label;
 function bubbles(list) {
-  return list.map((m) => `<div class="msg ${m.direction}">${esc(m.body)}${
+  return list.map((m) => `<div class="msg ${m.direction}">${esc(plain(m.body))}${
     m.actions && m.actions.length ? `<div class="acts">${m.actions.map((a, i) => a.kind === "qr"
       ? (a.url ? `<img class="qr" alt="QR CoDi" src="${esc(a.url)}">` : `<div class="qr sim">Código QR</div>`)
+      : used.has(actKey(a)) ? `<button ${i ? 'class="ghost"' : ""} disabled>${ic("check_circle")} Listo</button>`
       : `<button ${i ? 'class="ghost"' : ""} data-act='${esc(JSON.stringify(a))}'>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`).join("");
+}
+let lastCobrado = null;
+function setBig(id, v, sub) { const el = $("#" + id); el.querySelector(".v").textContent = v; el.querySelector(".s").textContent = sub; }
+function paidToast(text) {
+  $("#paidToast")?.remove();
+  const t = document.createElement("div"); t.id = "paidToast"; t.setAttribute("role", "status");
+  t.innerHTML = `${esc(text)}<small>Se anotó solo en su cuenta</small>`;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+}
+// Sugerencias con los clientes de esta tienda; las de tanda solo si hay tanda.
+function renderChips(s) {
+  const debtor = s.customers.find((c) => BigInt(c.owes) > 0n)?.name || s.customers[0]?.name || "Doña Lupe";
+  const list = [`${debtor} se llevó $185`, `Cóbrale a ${debtor}`, `QR para ${debtor}`, "¿Quién me debe?"]
+    .concat(s.payees_count ? ["Paga al de los refrescos $1,200"] : [])
+    .concat(s.tanda ? ["Cobra la tanda", "¿Cómo va la tanda?"] : [])
+    .concat(["Págale ya a la cuenta 012180015826225713 $5,000"]);
+  const sig = list.join("|");
+  if ($("#chips").dataset.sig === sig) return;
+  $("#chips").dataset.sig = sig;
+  $("#chips").innerHTML = list.map((t) => `<button class="chip" type="button">${esc(t)}</button>`).join("");
 }
 function render(s) {
   const live = !s.simulated;
   $("#mode").className = "badge " + (live ? "live" : "sim");
-  $("#mode").textContent = live ? "CoDi en vivo vía pey" : "CoDi sin cuenta conectada";
+  $("#mode").textContent = live ? "CoDi en vivo con pey" : "Modo demostración · dinero simulado";
+  renderChips(s);
   $("#merchant").textContent = s.merchant.name + (s.risk.kill_switch ? " · ⛔ freno de emergencia" : "") + (s.risk.frozen ? " · ❄️ salidas congeladas" : "");
 
   customers = s.customers;
@@ -271,25 +323,28 @@ function render(s) {
   if (last.comercio !== lc) { tc.innerHTML = bubbles(com) || `<p class="muted">Escribe como el comercio: “Doña Lupe se llevó $185”.</p>`; tc.scrollTop = 1e9; last.comercio = lc; }
   if (last.cliente !== ll) { tl.innerHTML = bubbles(cli) || `<p class="muted">Aquí llegan los recordatorios y recibos del cliente.</p>`; tl.scrollTop = 1e9; last.cliente = ll; }
 
+  // Escenario: tres cifras grandes. Cuando entra un pago, se ilumina y sale un aviso grande.
+  const debe = customers.reduce((a, c) => a + BigInt(c.owes), 0n);
+  const cobrado = BigInt(s.impact?.cobrado_digital ?? "0");
+  setBig("b-debe", mxn(debe), `${customers.filter((c) => BigInt(c.owes) > 0n).length} de ${customers.length} clientes`);
+  setBig("b-cobrado", mxn(cobrado), s.impact ? `${s.impact.pagos_digitales} pago${s.impact.pagos_digitales === 1 ? "" : "s"} que se anotaron solos` : "");
+  setBig("b-bloq", String(s.blocks.count), "0 salidas indebidas");
+  if (lastCobrado !== null && cobrado > lastCobrado) {
+    const m = [...com].reverse().find((x) => /^💰 /.test(x.body));
+    const who = m ? /^💰 (.+?) pagó/.exec(m.body)?.[1] : null;
+    paidToast(who ? `${who} te pagó ${mxn(cobrado - lastCobrado)}` : `Entró un pago de ${mxn(cobrado - lastCobrado)}`);
+    for (const id of ["b-cobrado", "b-debe"]) { const el = $("#" + id); el.classList.remove("lit"); void el.offsetWidth; el.classList.add("lit"); }
+  }
+  lastCobrado = cobrado;
   const balOk = s.ledger.debit === s.ledger.credit && s.ledger.unbalanced === 0;
-  $("#k-bal").className = "kpi " + (balOk ? "ok" : "bad");
-  $("#k-bal .v").textContent = balOk ? `✓ ${s.ledger.entries} asientos` : `✗ ${s.ledger.unbalanced} descuadrados`;
-  const r = s.reconciliation;
-  const pr = s.provider_reconciliation;
+  const r = s.reconciliation, pr = s.provider_reconciliation;
   const recOk = (r ? r.ok : true) && (pr ? pr.ok : true);
-  $("#k-rec").className = "kpi " + (r || pr ? (recOk ? "ok" : "bad") : "");
-  $("#k-rec .v").textContent = pr
-    ? (pr.ok ? `✓ pey · ${pr.checked} pago${pr.checked === 1 ? "" : "s"}` : `✗ ${pr.discrepancies} diferencia(s)`)
-    : r ? (r.ok ? "✓ 100%" : `✗ ${mxn(r.difference)}`) : "—";
-  $("#k-rec").title = pr
-    ? `Última conciliación con pey: ${new Date(pr.at).toLocaleTimeString("es-MX")}${pr.recovered ? ` · ${pr.recovered} recuperado(s)` : ""}`
-    : "Ledger 1100 contra el saldo de la cuenta operativa";
-  $("#k-blk .v").textContent = `${s.blocks.count} · 0 salidas indebidas`;
   const n2 = s.n2bis;
-  $("#k-n2").className = "kpi " + (!n2 ? "" : n2.level === "ok" ? "ok" : "bad");
-  $("#k-n2 .v").textContent = n2 ? `${n2.pct}% · quedan ${mxn(n2.remaining)}` : "configura UDI";
-  $("#k-n2").title = n2 ? n2.message : "Define UDI_VALOR (valor de la UDI publicado por Banxico)";
-
+  $("#status").innerHTML = [
+    balOk ? `<span class="st ok">${ic("check_circle")}Cuentas cuadradas · ${s.ledger.entries} asientos</span>` : `<span class="st bad">${ic("error")}${s.ledger.unbalanced} asiento(s) sin cuadrar</span>`,
+    r || pr ? (recOk ? `<span class="st ok">${ic("sync")}${pr ? `Conciliado con pey` : "Conciliado con la cuenta"}</span>` : `<span class="st bad">${ic("sync")}Diferencia contra la cuenta: salidas congeladas</span>`) : "",
+    n2 ? `<span class="st ${n2.level === "ok" ? "" : "bad"}" title="${esc(n2.message)}">${ic("account_balance_wallet")}Tope Nivel 2 Bis: ${n2.pct}% del mes</span>` : "",
+  ].join("");
   const td = s.tanda;
   $("#tanda-sec").hidden = !td;
   if (td) {
@@ -300,9 +355,6 @@ function render(s) {
     $("#tanda-acts").innerHTML = s.simulated && td.members.some((m) => m.state === "falta")
       ? `<button class="ghost" data-act='${esc(JSON.stringify({ kind: "pay", url: "/api/sim/tanda/pay-all" }))}'>Pagar como los que faltan</button>` : "";
   }
-  const im = s.impact;
-  if (im) $("#impact").innerHTML = `<b>${mxn(im.cobrado_digital)}</b> de fiado cobrado por CoDi, sin perseguir a nadie ni revisar capturas · ` +
-    `<b>${im.clientes_al_corriente}/${im.clientes}</b> clientes al corriente · <b>${im.pagos_digitales}</b> pagos digitales conciliados solos`;
   $("#cust").innerHTML = `<tr><th>Cliente</th><th class="n">Debe</th><th class="n">A favor</th></tr>` +
     customers.map((c) => `<tr><td>${esc(c.name)}${c.opt_in ? "" : ' <span class="muted">(sin opt-in)</span>'}</td><td class="n">${mxn(c.owes)}</td><td class="n">${mxn(c.credit)}</td></tr>`).join("");
   $("#acc").innerHTML = Object.entries(s.accounts).filter(([, v]) => v !== "0").map(([k, v]) =>
@@ -310,7 +362,7 @@ function render(s) {
   const cname = (id) => (customers.find((c) => c.id === id) || {}).name || id;
   $("#chg").innerHTML = `<tr><th>Cliente</th><th>Ref.</th><th class="n">Monto</th><th>Estado</th></tr>` +
     s.charges.map((c) => `<tr><td>${esc(cname(c.customer_id))}</td><td>${esc(c.reference)}</td><td class="n">${c.amount ? mxn(c.amount) : "—"}</td><td>${({ paid: pill("ok", "check_circle", "pagado"), open: pill("", "schedule", "abierto"), expired: pill("", "hourglass_empty", "vencido"), cancelled: pill("bad", "cancel", "no salió") })[c.status] ?? esc(c.status)}${c.resend_of ? " · reenvío" : ""}</td></tr>`).join("");
-  $("#blk").innerHTML = s.blocks.recent.map((b) => `<div class="block">${ic("shield")}<div><b>${esc(b.kind)}</b> · ${esc(b.provenance)}<br>${b.reasons.map(esc).join("<br>")}</div></div>`).join("") || `<p class="muted">Ninguno todavía.</p>`;
+  $("#blk").innerHTML = s.blocks.recent.map((b) => `<div class="block">${ic("shield")}<div><b>${esc(KINDS[b.kind] || b.kind)}</b> · ${esc(PROV[b.provenance] || b.provenance)}<br>${b.reasons.map((x) => esc(plain(x))).join("<br>")}</div></div>`).join("") || `<p class="muted">Nada todavía. Prueba el último ejemplo de abajo: un pago a una cuenta que llega en un mensaje reenviado.</p>`;
   $("#led").innerHTML = s.entries.map((e) => `<div class="entry"><div class="k">${esc(e.kind)} <span class="muted">· ${esc(e.memo)}</span></div>${
     e.lines.map((l) => `<div class="ln"><span>${l.account}</span><span class="muted">${esc(NAMES[l.account] || "")}${l.sub ? " · " + esc(cname(l.sub)) : ""}</span><span>${l.debit !== "0" ? "D " + mxn(l.debit) : ""}</span><span>${l.credit !== "0" ? "H " + mxn(l.credit) : ""}</span></div>`).join("")}</div>`).join("");
   $("#upd").textContent = new Date().toLocaleTimeString("es-MX");

@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, like, ne } from "drizzle-orm";
 import { abonoIdentificado, fiado } from "@cuadra/core";
+import { bankSimCredit } from "./bank-sim.js";
 import { realPhone10 } from "./charges.js";
 import type { Db } from "./client.js";
 import { ledgerBalance, postEntries } from "./ledger-repo.js";
@@ -165,6 +166,9 @@ export async function createSampleStore(db: Db, now: Date): Promise<StoreRef & {
             merchant_id: ref.merchantId, idempotency_key: `${key}:abono`, amount, customer_id: cid, customer_balance: amount, memo: "Abono CoDi (ejemplo)",
           }),
         ]);
+        // El banco simulado recibe el mismo abono: así la cuenta operativa (1100) cuadra con él y la
+        // conciliación no congela las salidas de la tienda de ejemplo.
+        await bankSimCredit(db, ref.merchantId, `${key}:abono`, amount, "cobro");
       }
     }
   }

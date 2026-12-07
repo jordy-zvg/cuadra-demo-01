@@ -707,6 +707,7 @@ SCREENS.perfil = async () => {
       <div class="err" id="pn-err" role="alert" hidden></div>
       <button class="go btn btn--block" type="submit" id="pn-save">${ic("lock")}Cambiar NIP</button>
     </form>` : `<div class="tip">${ic("lock")}<span>Entras con Llave CDMX, así que tu cuenta no tiene NIP.</span></div>`}
+    <a class="go soft btn btn--outline btn--block" href="/panel" target="_blank" rel="noopener">${ic("insights")}Ver panel en vivo</a>
     <button class="go soft btn btn--outline btn--block" type="button" id="pf-out">${ic("logout")}Salir de mi cuenta</button>
     ${navHtml()}`;
   $("#pf-out").onclick = logout;
