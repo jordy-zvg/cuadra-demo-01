@@ -140,7 +140,7 @@ a{color:var(--link)}
  * Componentes compartidos (portal y consola).
  * Estructura de la referencia: banda de marca arriba, hoja blanca con borde superior redondo,
  * círculos menta con ícono sólido, títulos de sección cobre, botones de píldora, tarjetas menta.
- * Los tamaños van en em/rem para que "Letra grande" los escale.
+ * Los tamaños van en em/rem (crecen con el tamaño de letra de la página).
  * ===================================================================================== */
 
 :root{
