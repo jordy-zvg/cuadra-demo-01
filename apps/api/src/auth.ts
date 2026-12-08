@@ -22,6 +22,23 @@ export const SAMPLE_STORES_PER_HOUR = 400;
 /** Por IP (un salón con el mismo wifi comparte IP: por eso no es 3). */
 export const SAMPLE_STORES_PER_IP_HOUR = 20;
 export const LOCK_MINUTES = 15;
+/**
+ * Duración de cada bloqueo por NIP equivocado, en minutos: el primero y el segundo 15, luego 1 h, 4 h y
+ * de ahí en adelante 24 h. Con un NIP de 4 números, quien intente adivinar pasa de unos 480 intentos
+ * al día a unos 5 después del primer día.
+ */
+export const PIN_LOCK_STEPS_MIN = [LOCK_MINUTES, LOCK_MINUTES, 60, 240, 1440] as const;
+/** El historial de bloqueos se limpia al entrar bien solo si el último fue hace más de esto. */
+export const PIN_LOCK_MEMORY_MS = 24 * 60 * 60_000;
+/** NIP equivocados por hora desde una misma IP, contando todas las cuentas. */
+export const PIN_FAILS_PER_IP_HOUR = 30;
+
+/** "15 minutos", "1 hora", "4 horas". */
+export function waitText(mins: number): string {
+  if (mins < 60) return `${mins} minuto${mins === 1 ? "" : "s"}`;
+  const h = Math.ceil(mins / 60);
+  return `${h} hora${h === 1 ? "" : "s"}`;
+}
 
 export interface AuthOpts {
   db: Db;
@@ -149,6 +166,28 @@ export function isPublicPath(path: string, method: string): boolean {
 // ---------- servicio ----------
 
 /**
+ * Columnas que cambia un NIP equivocado (o el intento que se gasta antes de revisarlo): suma un fallo y,
+ * al llegar a MAX_FAILED, bloquea con la duración que toca según los bloqueos anteriores y cuenta uno
+ * más. Todo en la misma sentencia, para que intentos simultáneos no se salten el tope.
+ */
+function pinFailSet(now: Date) {
+  const t = schema.portalAccounts;
+  const reaches = sql`${t.failedAttempts} + 1 >= ${MAX_FAILED}`;
+  const [s0, s1, s2, s3, s4] = PIN_LOCK_STEPS_MIN;
+  const mins = sql`CASE WHEN ${t.pinLocks} >= 4 THEN ${s4}::int WHEN ${t.pinLocks} = 3 THEN ${s3}::int WHEN ${t.pinLocks} = 2 THEN ${s2}::int WHEN ${t.pinLocks} = 1 THEN ${s1}::int ELSE ${s0}::int END`;
+  const at = now.toISOString();
+  return {
+    failedAttempts: sql`CASE WHEN ${reaches} THEN 0 ELSE ${t.failedAttempts} + 1 END`,
+    lockedUntil: sql`CASE WHEN ${reaches} THEN ${at}::timestamptz + (${mins}) * interval '1 minute' ELSE ${t.lockedUntil} END`,
+    pinLocks: sql`CASE WHEN ${reaches} THEN ${t.pinLocks} + 1 ELSE ${t.pinLocks} END`,
+    pinLastLockAt: sql`CASE WHEN ${reaches} THEN ${at}::timestamptz ELSE ${t.pinLastLockAt} END`,
+  };
+}
+
+/** Minutos que faltan para que termine un bloqueo (mínimo 1). */
+const minsLeft = (until: Date, now: Date) => Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60_000));
+
+/**
  * IP de quien llama. Detrás del proxy de Railway, la última entrada de X-Forwarded-For es la que puso
  * el proxy (las anteriores las puede escribir el cliente). Solo se usa para limitar, nunca para autorizar.
  */
@@ -273,6 +312,8 @@ async function markPhoneVerified(db: Db, acc: { id: string; merchantId: string; 
 export class PortalAuth {
   /** Cuenta ya verificada por el guard en esta petición (evita leer la sesión dos veces). */
   private readonly seen = new WeakMap<FastifyRequest, PortalAccount>();
+  /** NIP equivocados por IP en la última hora (en memoria: solo limita, nunca autoriza). */
+  private readonly pinFailsByIp = new Map<string, number[]>();
   private readonly mode: "whatsapp" | "off";
   constructor(private readonly o: AuthOpts) {
     this.mode = o.verification?.mode ?? "off";
@@ -614,39 +655,52 @@ export class PortalAuth {
         return reply.code(409).send({ field: "phone", error: "Esa cuenta entra con Llave CDMX. Usa el botón “Entrar con Llave CDMX”." });
       }
       const now = o.now();
-      const lockMsg = (until: Date) => {
-        const mins = Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60_000));
-        return `Por seguridad, espera ${mins} minuto${mins === 1 ? "" : "s"} y vuelve a intentar.`;
-      };
+      const lockMsg = (until: Date) => `Por seguridad, espera ${waitText(minsLeft(until, now))} y vuelve a intentar.`;
+      // Tope por conexión: muchos NIP equivocados desde la misma IP (contra una o varias cuentas).
+      const ip = clientIp(req);
+      const fails = (this.pinFailsByIp.get(ip) ?? []).filter((x) => x > now.getTime() - 3_600_000);
+      if (fails.length >= PIN_FAILS_PER_IP_HOUR) {
+        o.log?.({ msg: "pin_ip_limit" });
+        return reply.code(429).send({ field: "pin", error: "Hubo demasiados intentos desde esta conexión. Espera un rato y vuelve a intentar." });
+      }
       // El intento se cuenta ANTES de revisar el NIP y en una sola sentencia: aunque lleguen muchos
       // intentos a la vez, nunca se revisan más de MAX_FAILED antes del bloqueo. El intento que llega
-      // al tope bloquea de una vez; si ese NIP resulta correcto, se desbloquea abajo.
+      // al tope bloquea de una vez (y cuenta como bloqueo); si ese NIP resulta correcto, se deshace abajo.
       const t = schema.portalAccounts;
-      const lockAt = new Date(now.getTime() + LOCK_MINUTES * 60_000);
-      const reaches = sql`${t.failedAttempts} + 1 >= ${MAX_FAILED}`;
       const [slot] = await o.db
         .update(t)
-        .set({
-          failedAttempts: sql`CASE WHEN ${reaches} THEN 0 ELSE ${t.failedAttempts} + 1 END`,
-          lockedUntil: sql`CASE WHEN ${reaches} THEN ${lockAt.toISOString()}::timestamptz ELSE ${t.lockedUntil} END`,
-        })
+        .set(pinFailSet(now))
         .where(and(eq(t.id, acc.id), or(isNull(t.lockedUntil), lte(t.lockedUntil, now))))
         .returning({ failed: t.failedAttempts, lockedUntil: t.lockedUntil });
       if (!slot) {
         const [cur] = await o.db.select({ lockedUntil: t.lockedUntil }).from(t).where(eq(t.id, acc.id));
-        return reply.code(429).send({ field: "pin", error: lockMsg(cur?.lockedUntil ?? lockAt) });
+        return reply.code(429).send({ field: "pin", error: lockMsg(cur?.lockedUntil ?? new Date(now.getTime() + LOCK_MINUTES * 60_000)) });
       }
       const locked = !!slot.lockedUntil && slot.lockedUntil > now;
       if (!(await verifyPin(b.data.pin, acc.pinHash))) {
+        fails.push(now.getTime());
+        if (this.pinFailsByIp.size > 10_000) this.pinFailsByIp.clear();
+        this.pinFailsByIp.set(ip, fails);
+        if (locked) o.log?.({ msg: "pin_locked", account_id: acc.id, minutes: minsLeft(slot.lockedUntil!, now) });
         const left = MAX_FAILED - slot.failed;
         return reply.code(401).send({
           field: "pin",
           error: locked
-            ? `NIP equivocado. Por seguridad, espera ${LOCK_MINUTES} minutos y vuelve a intentar.`
+            ? `NIP equivocado. Por seguridad, espera ${waitText(minsLeft(slot.lockedUntil!, now))} y vuelve a intentar.`
             : `NIP equivocado. Te quedan ${left} intento${left === 1 ? "" : "s"}.`,
         });
       }
-      await o.db.update(t).set({ failedAttempts: 0, lockedUntil: null }).where(eq(t.id, acc.id));
+      // NIP correcto. Si este mismo intento había puesto el bloqueo, ese bloqueo no cuenta. El historial
+      // de bloqueos se olvida solo si el último fue hace más de 24 h: así, alguien que intenta adivinar
+      // no vuelve a empezar desde 15 min cada vez que el dueño entra.
+      const forget = new Date(now.getTime() - PIN_LOCK_MEMORY_MS).toISOString();
+      await o.db.update(t).set({
+        failedAttempts: 0,
+        lockedUntil: null,
+        pinLocks: locked
+          ? sql`GREATEST(${t.pinLocks} - 1, 0)`
+          : sql`CASE WHEN ${t.pinLastLockAt} IS NULL OR ${t.pinLastLockAt} < ${forget}::timestamptz THEN 0 ELSE ${t.pinLocks} END`,
+      }).where(eq(t.id, acc.id));
       await this.startSession(reply, acc.id);
       return { ok: true, account: { name: acc.name, phone_last4: acc.phone.slice(-4), verified: this.isVerified(acc.phoneVerifiedAt) } };
     });
@@ -867,22 +921,25 @@ export class PortalAuth {
       if (!acc?.pinHash) return reply.code(409).send({ error: "Tu cuenta entra con Llave CDMX y no tiene NIP." });
       const now = o.now();
       if (acc.lockedUntil && acc.lockedUntil > now) {
-        const mins = Math.max(1, Math.ceil((acc.lockedUntil.getTime() - now.getTime()) / 60_000));
-        return reply.code(429).send({ field: "current", error: `Por seguridad, espera ${mins} minuto${mins === 1 ? "" : "s"} y vuelve a intentar.` });
+        return reply.code(429).send({ field: "current", error: `Por seguridad, espera ${waitText(minsLeft(acc.lockedUntil, now))} y vuelve a intentar.` });
       }
       if (!(await verifyPin(b.data.current, acc.pinHash))) {
-        // Mismo conteo que la entrada: al llegar al tope, la cuenta se bloquea unos minutos.
-        const reaches = sql`${t.failedAttempts} + 1 >= ${MAX_FAILED}`;
-        const [row] = await o.db.update(t).set({
-          failedAttempts: sql`CASE WHEN ${reaches} THEN 0 ELSE ${t.failedAttempts} + 1 END`,
-          lockedUntil: sql`CASE WHEN ${reaches} THEN ${new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString()}::timestamptz ELSE ${t.lockedUntil} END`,
-        }).where(eq(t.id, a.id)).returning({ failed: t.failedAttempts, lockedUntil: t.lockedUntil });
-        const locked = !!row?.lockedUntil && row.lockedUntil > now;
-        const left = MAX_FAILED - (row?.failed ?? 0);
+        // Mismo conteo y los mismos bloqueos crecientes que la entrada.
+        const [row] = await o.db.update(t).set(pinFailSet(now))
+          .where(and(eq(t.id, a.id), or(isNull(t.lockedUntil), lte(t.lockedUntil, now))))
+          .returning({ failed: t.failedAttempts, lockedUntil: t.lockedUntil });
+        if (!row) {
+          const [cur] = await o.db.select({ lockedUntil: t.lockedUntil }).from(t).where(eq(t.id, a.id));
+          return reply.code(429).send({ field: "current", error: `Por seguridad, espera ${waitText(minsLeft(cur?.lockedUntil ?? now, now))} y vuelve a intentar.` });
+        }
+        const locked = !!row.lockedUntil && row.lockedUntil > now;
+        const left = MAX_FAILED - row.failed;
         // 403 y no 401: la sesión sigue abierta (el portal entiende 401 como "vuelve a entrar").
         return reply.code(403).send({
           field: "current",
-          error: locked ? `NIP equivocado. Por seguridad, espera ${LOCK_MINUTES} minutos y vuelve a intentar.` : `Tu NIP actual no es ese. Te quedan ${left} intento${left === 1 ? "" : "s"}.`,
+          error: locked
+            ? `NIP equivocado. Por seguridad, espera ${waitText(minsLeft(row.lockedUntil!, now))} y vuelve a intentar.`
+            : `Tu NIP actual no es ese. Te quedan ${left} intento${left === 1 ? "" : "s"}.`,
         });
       }
       const bad = pinProblem(b.data.next);

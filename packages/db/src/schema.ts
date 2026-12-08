@@ -54,6 +54,9 @@ export const portalAccounts = pgTable("portal_accounts", {
   llaveSub: text("llave_sub"),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: ts("locked_until"),
+  /** Bloqueos por NIP equivocado acumulados: cada uno dura más (ver PIN_LOCK_STEPS_MIN en auth.ts). */
+  pinLocks: integer("pin_locks").notNull().default(0),
+  pinLastLockAt: ts("pin_last_lock_at"),
   /** Cuándo la persona probó por WhatsApp que el celular es suyo (null: sin verificar). */
   phoneVerifiedAt: ts("phone_verified_at"),
   /** Hash del código que Cuadra manda por WhatsApp y la persona escribe en el portal (nunca el código). */

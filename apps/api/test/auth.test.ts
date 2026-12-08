@@ -272,6 +272,76 @@ describe("login del portal (servidor)", () => {
     expect((await login(server, "2580")).statusCode).toBe(429);
   });
 
+  it("los bloqueos crecen: 15 min, 15 min, 1 hora, 4 horas y luego 24 horas", async () => {
+    const { server, advance } = await app();
+    await reg(server);
+    const lockOnce = async () => {
+      for (let i = 0; i < 4; i++) expect((await login(server, "9999")).statusCode).toBe(401);
+      return (await login(server, "9999")).json().error as string;
+    };
+    expect(await lockOnce()).toMatch(/espera 15 minutos/);
+    advance(15 * MIN);
+    expect(await lockOnce()).toMatch(/espera 15 minutos/);
+    advance(15 * MIN);
+    expect(await lockOnce()).toMatch(/espera 1 hora /);
+    advance(60 * MIN);
+    expect(await lockOnce()).toMatch(/espera 4 horas/);
+    advance(4 * 60 * MIN);
+    expect(await lockOnce()).toMatch(/espera 24 horas/);
+    // Bloqueada: ni el NIP correcto entra antes de que pase.
+    advance(23 * 60 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(429);
+    advance(61 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200);
+  });
+
+  it("entrar bien no borra los bloqueos recientes: quien adivina no vuelve a empezar desde 15 min", async () => {
+    const { server, advance } = await app();
+    await reg(server);
+    const lockOnce = async () => {
+      for (let i = 0; i < 4; i++) await login(server, "9999");
+      return (await login(server, "9999")).json().error as string;
+    };
+    expect(await lockOnce()).toMatch(/15 minutos/);
+    advance(16 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200); // el dueño entra
+    expect(await lockOnce()).toMatch(/15 minutos/); // segundo bloqueo
+    advance(16 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200);
+    expect(await lockOnce()).toMatch(/1 hora /); // tercero: ya crece
+    // Pasadas 24 h desde el último bloqueo, entrar bien sí lo olvida.
+    advance(25 * 60 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200);
+    expect(await lockOnce()).toMatch(/15 minutos/);
+  });
+
+  it("si el quinto intento es el NIP correcto, ese bloqueo no cuenta", async () => {
+    const { server, advance } = await app();
+    await reg(server);
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < 4; i++) await login(server, "9999");
+      expect((await login(server, "2580")).statusCode).toBe(200);
+    }
+    for (let i = 0; i < 4; i++) await login(server, "9999");
+    expect((await login(server, "9999")).json().error).toMatch(/15 minutos/);
+    advance(16 * MIN);
+  });
+
+  it("tope por conexión: 30 NIP equivocados en una hora desde la misma IP, contra varias cuentas", async () => {
+    const { server, advance } = await app();
+    const phones = Array.from({ length: 7 }, (_, i) => `55100000${String(i).padStart(2, "0")}`);
+    for (const phone of phones) expect((await reg(server, { phone })).statusCode).toBe(200);
+    let n = 0;
+    for (const phone of phones.slice(0, 6)) for (let i = 0; i < 5; i++) { await login(server, "9999", phone); n++; }
+    expect(n).toBe(30);
+    // La séptima cuenta no tiene fallos, pero desde esta conexión ya no se prueba ninguno más.
+    const blocked = await login(server, "2580", phones[6]);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().error).toMatch(/demasiados intentos desde esta conexión/);
+    advance(61 * MIN);
+    expect((await login(server, "2580", phones[6])).statusCode).toBe(200);
+  });
+
   it("un NIP correcto reinicia el contador de fallos", async () => {
     const { server } = await app();
     await reg(server);
