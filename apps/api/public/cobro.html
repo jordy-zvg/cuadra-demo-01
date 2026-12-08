@@ -40,6 +40,17 @@ main{max-width:30rem;margin:0 auto;padding:20px 16px 32px;display:flex;flex-dire
 .safe .ico{color:var(--glyph);margin-top:2px}
 .sim-band{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 14px;border-radius:12px;background:#FFF4D6;color:#5A4100;font-size:15px}
 .sim-band .ico{flex:none;margin-top:2px}
+/* Recibo (cobro pagado): se puede compartir o guardar como PDF desde «Imprimir o guardar». */
+.receipt{margin:14px 0 0;padding:14px 0 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;width:100%}
+.receipt dt{color:var(--ink-2);font-size:15px}
+.receipt dd{margin:0;text-align:right;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.receipt-actions{display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:14px}
+.receipt-actions button{flex:1 1 9rem;min-height:48px;border-radius:999px;font:inherit;font-weight:700;cursor:pointer}
+.receipt-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.4em}
+.receipt-actions .share{background:var(--primary);color:var(--primary-ink);border:0}
+.state .receipt-actions .ico{width:1.2em;height:1.2em}
+.receipt-actions .print{background:var(--surface-plain);color:var(--ink);border:1.5px solid var(--chip-line)}
+@media print{.receipt-actions,.safe,footer{display:none}body{background:#fff}}
 footer{text-align:center;font-size:14px;color:var(--ink-2)}
 footer a{color:var(--link)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pay{border:1px solid var(--line)}}
@@ -71,8 +82,48 @@ function head(v) {
   </section>${v.simulated ? `<p class="sim-band">${ic("info")}<span><b>Cobro de prueba.</b> Es una tienda de ejemplo: no se mueve dinero real.</span></p>` : ""}`;
 }
 
+// Recibo del pago: tienda, monto, referencia, fecha (hora de CDMX), forma de pago y lo que le queda.
+function receipt(v) {
+  const r = v.receipt;
+  if (!r) return "";
+  const when = r.paid_at ? new Date(r.paid_at).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
+  const left = BigInt(r.remaining) > 0n ? `Te queda por pagar ${mxn(r.remaining)}` : "Quedaste al corriente";
+  return `<dl class="receipt" aria-label="Recibo">
+      <dt>Tienda</dt><dd>${esc(v.store)}</dd>
+      <dt>Pagaste</dt><dd>${esc(mxn(v.amount))}</dd>
+      <dt>Forma de pago</dt><dd>${r.method === "codi" ? "CoDi, desde tu banco" : "Efectivo, en la tienda"}</dd>
+      ${when ? `<dt>Fecha</dt><dd>${esc(when)}</dd>` : ""}
+      <dt>Referencia</dt><dd>${esc(v.reference)}</dd>
+      <dt>Tu cuenta</dt><dd>${esc(left)}</dd>
+    </dl>
+    <div class="receipt-actions">
+      <button class="share" type="button" id="share">${ic("send")}Compartir recibo</button>
+      <button class="print" type="button" id="print">Imprimir o guardar</button>
+    </div>`;
+}
+
+// Texto del recibo para compartir (WhatsApp, mensajes, etc.). Sin el enlace: es de solo lectura pero personal.
+function receiptText(v) {
+  const r = v.receipt;
+  const left = r && BigInt(r.remaining) > 0n ? `Te queda por pagar ${mxn(r.remaining)}.` : "Quedaste al corriente.";
+  return `Recibo de ${v.store}: ${v.who} pagó ${mxn(v.amount)} (referencia ${v.reference}). ${left}${v.simulated ? " (Cobro de prueba, sin dinero real.)" : ""}`;
+}
+
+function wireReceipt(v) {
+  const sh = document.getElementById("share"), pr = document.getElementById("print");
+  if (pr) pr.onclick = () => window.print();
+  if (!sh) return;
+  sh.onclick = async () => {
+    const text = receiptText(v);
+    try {
+      if (navigator.share) await navigator.share({ title: `Recibo de ${v.store}`, text });
+      else { await navigator.clipboard.writeText(text); sh.textContent = "Recibo copiado"; }
+    } catch { /* la persona canceló compartir */ }
+  };
+}
+
 function body(v) {
-  if (v.status === "paid") return `<section class="card state ok">${ic("check_circle")}<h2>¡Pagado!</h2><p>Gracias. Tu pago ya quedó anotado en tu cuenta de ${esc(v.store)}.</p></section>`;
+  if (v.status === "paid") return `<section class="card state ok">${ic("check_circle")}<h2>¡Pagado!</h2><p>Gracias. Tu pago ya quedó anotado en tu cuenta de ${esc(v.store)}.</p>${receipt(v)}</section>`;
   if (v.status === "cancelled") return `<section class="card state">${ic("info")}<h2>Cobro cancelado</h2><p>Este cobro ya no está activo. Si tienes dudas, pregúntale a la tienda.</p></section>`;
   if (v.status === "expired") return `<section class="card state warn">${ic("schedule")}<h2>Esta solicitud ya venció</h2><p>No pasa nada. Pídele a la tienda que te la vuelva a mandar, o paga en la tienda con su QR.</p></section>`;
   if (v.channel === "codi_pn") return `<section class="pay">
@@ -114,6 +165,7 @@ async function load(first) {
     c = v;
     if (first || changed) {
       app.innerHTML = head(v) + body(v) + safe;
+      wireReceipt(v);
       document.title = `Tu cobro de ${v.store} · Cuadra`;
     }
     tick();

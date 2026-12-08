@@ -35,6 +35,8 @@ export interface TandaDeps {
   now: () => Date;
   say: (thread: string, body: string, actions?: MessageAction[], template?: TemplateRef) => Promise<void>;
   log: (r: Record<string, unknown>) => void;
+  /** Tienda de ejemplo (ver merchants.sample): su tanda de ejemplo no tiene firma con passkey. */
+  sample?: boolean;
 }
 
 const newId = (p: string) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
@@ -58,7 +60,9 @@ export class TandaFlow {
 
   /** Revalida contra lo firmado; si no cuadra, congela la tanda y no cobra. */
   private async checkIntegrity(t: TandaRow): Promise<boolean> {
-    if (await verifyTandaIntegrity(this.d.db, t.id, this.d.verify)) return true;
+    // La aprobación de ejemplo (sin passkey) solo vale en una tienda de ejemplo que cobra en simulado.
+    const allowSampleApproval = this.d.sample === true && this.d.gateway.simulated;
+    if (await verifyTandaIntegrity(this.d.db, t.id, this.d.verify, { allowSampleApproval })) return true;
     await this.d.db.update(schema.tandas).set({ status: "frozen" }).where(eq(schema.tandas.id, t.id));
     await this.d.say(
       "comercio",
@@ -130,7 +134,8 @@ export class TandaFlow {
     const now = this.d.now();
     await insertTandaCharge(this.d.db, { id: chargeId, tandaId: t.id, round, payer: payer.position, recipient: recipient.position, amount: t.contributionCents, now });
     // Nunca se manda a un número que no es un celular mexicano real (p. ej. los ficticios de la demo).
-    const phone10 = realPhone10(payer.phone);
+    // En la tienda de ejemplo (cobro simulado) los celulares son ficticios: la solicitud también es simulada.
+    const phone10 = realPhone10(payer.phone) ?? (this.d.sample === true && this.d.gateway.simulated ? payer.phone : null);
     if (!phone10) {
       await this.d.db.update(schema.tandaCharges).set({ status: "expired" }).where(eq(schema.tandaCharges.id, chargeId));
       await this.d.say("comercio", `⚠️ No le mandé la solicitud a ${payer.name}: su celular no es válido para CoDi.`);

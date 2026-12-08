@@ -10,7 +10,8 @@
     "start": "tsx src/main.ts",
     "templates:create": "tsx src/create-templates.ts",
     "pey:check": "tsx src/tools/pey-check.ts",
-    "preview": "tsx src/tools/preview.ts"
+    "preview": "tsx src/tools/preview.ts",
+    "riesgo": "tsx src/tools/riesgo.ts"
   },
   "dependencies": {
     "@cuadra/adapters": "workspace:*",

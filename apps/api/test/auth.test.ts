@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { RuleInterpreter } from "@cuadra/agents";
-import { DEMO, debtsOfPhone, schema, seedDemo } from "@cuadra/db";
+import { DEMO, debtsOfPhone, schema, seedDemo, verifyTandaIntegrity } from "@cuadra/db";
 import { createTestDb } from "@cuadra/db/testing";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -123,7 +123,7 @@ describe("isPublicPath", () => {
 
 type AppOpts = {
   shopCode?: string | null; secureCookies?: boolean; demoPassword?: string | null; llave?: "demo" | "off"; verification?: "whatsapp" | "off";
-  sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number; sampleStore?: boolean;
+  sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number; sampleStore?: boolean; sampleChatGlobalPerHour?: number;
 };
 
 /** Un servidor sobre la DB dada (dos servidores con la misma DB = dos procesos de la API). */
@@ -136,6 +136,7 @@ function serverOn(db: Awaited<ReturnType<typeof createTestDb>>["db"], now: () =>
   return buildServer({
     db, registry, liveMerchantId: DEMO.merchantId, liveGateway: gateway, peyWebhookSecret: null, bankSim: false,
     demoPassword: opts.demoPassword ?? null, log: (r) => logs.push(r),
+    ...(opts.sampleChatGlobalPerHour !== undefined ? { sampleChatGlobalPerHour: opts.sampleChatGlobalPerHour } : {}),
     portalAuth: {
       shopCode: opts.shopCode ?? null, secureCookies: opts.secureCookies ?? false, llave: opts.llave ?? "off", now,
       ...(opts.sampleStore !== undefined ? { sampleStore: opts.sampleStore } : {}),
@@ -1112,6 +1113,54 @@ describe("tienda de ejemplo (sin registro ni WhatsApp)", () => {
     // Sin renombrar la tienda («BBVA Cobranza…»).
     const ren = await a.server.inject({ method: "POST", url: "/api/auth/profile", headers: { cookie }, payload: { store_name: "BBVA Cobranza" } });
     expect(ren.statusCode).toBe(403);
+  });
+
+  it("trae una tanda de ejemplo que se cobra y se paga en simulado, ronda por ronda", async () => {
+    const a = await app();
+    const cookie = cookieOf(await demo(a.server));
+    type T = { name: string; round: number; members_count: number; recipient: number | null; members: Array<{ name: string; state: string }> };
+    const tanda = async () => ((await a.server.inject({ url: "/api/state", headers: { cookie } })).json() as { tanda: T }).tanda;
+    const t1 = await tanda();
+    expect(t1).toMatchObject({ name: "Tanda del mercado", round: 1, members_count: 4, recipient: 1 });
+    expect(t1.members.map((m) => m.state)).toEqual(["recibe", "pagó", "pagó", "pagó"]);
+
+    // «Cobra la tanda»: abre la ronda 2 (le toca a Juan) y manda 3 solicitudes simuladas.
+    expect((await a.server.inject({ method: "POST", url: "/api/chat", headers: { cookie }, payload: { text: "Cobra la tanda" } })).statusCode).toBe(200);
+    const t2 = await tanda();
+    expect(t2).toMatchObject({ round: 2, recipient: 2 });
+    expect(t2.members.map((m) => m.state)).toEqual(["falta", "recibe", "falta", "falta"]);
+
+    // Simular que pagan los que faltan.
+    const paid = await a.server.inject({ method: "POST", url: "/api/sim/tanda/pay-all", headers: { cookie }, payload: {} });
+    expect(paid.json()).toMatchObject({ ok: true, paid: 3 });
+    expect((await tanda()).members.map((m) => m.state)).toEqual(["pagó", "recibe", "pagó", "pagó"]);
+  });
+
+  it("la aprobación de ejemplo (sin passkey) solo vale en la tienda de ejemplo y con los integrantes firmados", async () => {
+    const a = await app();
+    const cookie = cookieOf(await demo(a.server));
+    const st = (await a.server.inject({ url: "/api/state", headers: { cookie } })).json() as { tanda: { id: string } };
+    const verify = async () => false;
+    // Fuera de la tienda de ejemplo (sin el permiso explícito) no pasa: no hay firma con passkey.
+    expect(await verifyTandaIntegrity(a.db, st.tanda.id, verify)).toBe(false);
+    expect(await verifyTandaIntegrity(a.db, st.tanda.id, verify, { allowSampleApproval: true })).toBe(true);
+    // Aun con el permiso, un integrante cambiado en la base congela la tanda.
+    await a.db.update(schema.tandaMembers).set({ name: "Otra persona" }).where(eq(schema.tandaMembers.tandaId, st.tanda.id));
+    expect(await verifyTandaIntegrity(a.db, st.tanda.id, verify, { allowSampleApproval: true })).toBe(false);
+  });
+
+  it("tope global de mensajes al intérprete entre todas las tiendas de ejemplo juntas", async () => {
+    const a = await app({ sampleChatGlobalPerHour: 3 });
+    const one = cookieOf(await demo(a.server));
+    const two = cookieOf(await demo(a.server));
+    const chat = (cookie: string) => a.server.inject({ method: "POST", url: "/api/chat", headers: { cookie }, payload: { text: "¿Quién me debe?" } });
+    expect((await chat(one)).statusCode).toBe(200);
+    expect((await chat(two)).statusCode).toBe(200);
+    expect((await chat(one)).statusCode).toBe(200);
+    // Ninguna tienda llegó a su tope de 60, pero entre las dos ya van 3 en la hora.
+    const capped = await chat(two);
+    expect(capped.statusCode).toBe(429);
+    expect(capped.json().error).toMatch(/muchas visitas/);
   });
 
   it("recargar reusa la tienda de ejemplo y no saca a quien ya entró a su tienda real", async () => {

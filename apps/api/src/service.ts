@@ -149,6 +149,7 @@ export class CuadraService {
       now: d.now,
       say: (thread, body, actions, template) => this.say(thread, body, actions, undefined, template),
       log: d.log,
+      ...(d.sample ? { sample: true } : {}),
     });
   }
 

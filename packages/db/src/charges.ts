@@ -74,6 +74,8 @@ export interface PublicChargeView {
   expires_at: string | null;
   /** Cobro de una tienda simulada: no se mueve dinero real. */
   simulated: boolean;
+  /** Solo si ya se pagó: el recibo. Cuándo, cómo y cuánto le queda al cliente con esa tienda. */
+  receipt: { paid_at: string | null; method: "codi" | "efectivo"; remaining: string } | null;
 }
 
 /**
@@ -93,6 +95,9 @@ export async function publicChargeView(db: Db, token: string, now: Date): Promis
       channel: charges.channel,
       expiresAt: charges.expiresAt,
       livePayments: merchants.livePayments,
+      chargeId: charges.id,
+      merchantId: charges.merchantId,
+      customerId: charges.customerId,
     })
     .from(charges)
     .innerJoin(customers, eq(customers.id, charges.customerId))
@@ -100,6 +105,18 @@ export async function publicChargeView(db: Db, token: string, now: Date): Promis
     .where(eq(charges.publicToken, token));
   if (!r || r.amount === null) return null;
   const expired = r.status === "open" && r.expiresAt !== null && r.expiresAt.getTime() + CHARGE_EXPIRY_GRACE_MS < now.getTime();
+  // Recibo: el abono que pagó este cobro (CoDi). Si se cerró sin abono ligado, fue en efectivo.
+  let receipt: PublicChargeView["receipt"] = null;
+  if (r.status === "paid") {
+    const [dep] = await db
+      .select({ at: deposits.receivedAt })
+      .from(deposits)
+      .where(and(eq(deposits.merchantId, r.merchantId), eq(deposits.chargeId, r.chargeId)))
+      .orderBy(deposits.receivedAt)
+      .limit(1);
+    const left = await ledgerBalance(db, r.merchantId, "1200", r.customerId);
+    receipt = { paid_at: dep?.at.toISOString() ?? null, method: dep ? "codi" : "efectivo", remaining: (left > 0n ? left : 0n).toString() };
+  }
   return {
     store: r.store,
     who: r.who,
@@ -110,6 +127,7 @@ export async function publicChargeView(db: Db, token: string, now: Date): Promis
     expires_at: r.expiresAt?.toISOString() ?? null,
     // Tienda sin cobro real (p. ej. la tienda de ejemplo): la página lo dice, para que nadie crea que pagó.
     simulated: !r.livePayments,
+    receipt,
   };
 }
 

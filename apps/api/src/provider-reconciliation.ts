@@ -8,7 +8,7 @@
  */
 import type { PeyTransaction } from "@cuadra/adapters";
 import { formatMXN } from "@cuadra/core";
-import { type Db, schema } from "@cuadra/db";
+import { type Db, reviewedDiscrepancyKeys, schema } from "@cuadra/db";
 import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import type { ChargeGateway } from "./gateway.js";
 
@@ -110,6 +110,12 @@ export async function reconcileWithProvider(d: ReconDeps): Promise<ReconResult> 
     else if (tx.status !== "PAID") discrepancies.push({ kind: "no_pagado_en_proveedor", transaction_id: txId, detail: `pey reporta la transacción como ${tx.status}.` });
   }
 
+  // Las diferencias que alguien ya revisó al descongelar (comando «riesgo descongelar») no vuelven a congelar.
+  const reviewed = await reviewedDiscrepancyKeys(db, merchantId, gateway.name);
+  const pendingCount = discrepancies.length;
+  const pending = discrepancies.filter((x) => !reviewed.has(`${x.transaction_id}|${x.kind}`));
+  discrepancies.length = 0;
+  discrepancies.push(...pending);
   const ok = discrepancies.length === 0;
   await db.insert(schema.providerReconciliationRuns).values({
     merchantId,
@@ -130,6 +136,6 @@ export async function reconcileWithProvider(d: ReconDeps): Promise<ReconResult> 
   if (recovered.length) {
     await d.say(`Conciliación con pey: recuperé ${recovered.length} pago(s) que pey cobró y no habían llegado por webhook.`);
   }
-  d.log({ msg: "provider_reconciliation", merchant_id: merchantId, provider: gateway.name, checked: paid.length, recovered: recovered.length, discrepancies: discrepancies.length });
+  d.log({ msg: "provider_reconciliation", merchant_id: merchantId, provider: gateway.name, checked: paid.length, recovered: recovered.length, discrepancies: discrepancies.length, already_reviewed: pendingCount - discrepancies.length });
   return { skipped: false, checked: paid.length, recovered, discrepancies, ok };
 }

@@ -537,7 +537,7 @@ describe("enlace público del cobro (/cobro/<token>)", () => {
     const open = await publicChargeView(f.db, token, NOW);
     expect(open).toEqual({
       store: expect.any(String), who: "Doña Lupe", amount: "18500", reference: ch!.reference,
-      status: "open", channel: "codi_pn", expires_at: ch!.expiresAt!.toISOString(), simulated: false,
+      status: "open", channel: "codi_pn", expires_at: ch!.expiresAt!.toISOString(), simulated: false, receipt: null,
     });
     // En una tienda sin cobro real, la página dice que es de prueba.
     await f.db.update(schema.merchants).set({ livePayments: false }).where(eq(schema.merchants.id, M));
@@ -554,7 +554,11 @@ describe("enlace público del cobro (/cobro/<token>)", () => {
     (f.gw as FakePey).pay("01TX1");
     const [raw, h] = webhook({ type: "codi.pn.payment_received", transactionId: "01TX1", amount: 185 }, "msg_pub");
     await f.svc.handlePeyWebhook(raw, h);
-    expect((await publicChargeView(f.db, token, new Date(NOW.getTime() + 60 * 60_000)))!.status).toBe("paid");
+    const paid = (await publicChargeView(f.db, token, new Date(NOW.getTime() + 60 * 60_000)))!;
+    expect(paid.status).toBe("paid");
+    // Recibo: pagado por CoDi, con fecha, y sin saldo pendiente.
+    expect(paid.receipt).toEqual({ paid_at: expect.any(String), method: "codi", remaining: "0" });
+    expect(JSON.stringify(paid)).not.toMatch(/5512345678|ch_|c_lupe|m_esquina/);
 
     // Rutas: públicas (sin sesión), sin caché; un token desconocido da 404.
     const registry = createStoreRegistry({
