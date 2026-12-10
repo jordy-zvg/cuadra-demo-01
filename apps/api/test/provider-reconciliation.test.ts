@@ -1,6 +1,6 @@
 import type { PeyTransaction } from "@cuadra/adapters";
 import { RuleInterpreter } from "@cuadra/agents";
-import { DEMO, ledgerBalance, schema, seedDemo } from "@cuadra/db";
+import { DEMO, RiskActionError, ledgerBalance, releaseReconciliationFreeze, schema, seedDemo, setMerchantKillSwitch } from "@cuadra/db";
 import { createTestDb } from "@cuadra/db/testing";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -79,6 +79,49 @@ describe("conciliación contra pey", () => {
     expect(r.discrepancies).toEqual([expect.objectContaining({ kind: "no_existe_en_proveedor", transaction_id: "FANTASMA" })]);
     expect(await f.frozen()).toBe(true);
     expect((await f.comercio()).at(-1)).toMatch(/congelé las salidas/);
+  });
+
+  it("descongelar sin SQL: queda quién y por qué, la diferencia revisada no vuelve a congelar y una nueva sí", async () => {
+    const f = await setup();
+    await f.db.insert(schema.deposits).values({ merchantId: M, claveRastreo: "pey:FANTASMA", amountCents: 5000n, provider: "pey", receivedAt: ago(20) });
+    expect((await f.svc.reconcileProvider()).ok).toBe(false);
+    expect(await f.frozen()).toBe(true);
+
+    // Sin quién o sin motivo no se hace nada.
+    await expect(releaseReconciliationFreeze(f.db, M, { by: "", reason: "revisado" }, NOW)).rejects.toBeInstanceOf(RiskActionError);
+    await expect(releaseReconciliationFreeze(f.db, M, { by: "Joel", reason: "" }, NOW)).rejects.toBeInstanceOf(RiskActionError);
+    expect(await f.frozen()).toBe(true);
+
+    const r = await releaseReconciliationFreeze(f.db, M, { by: "Joel", reason: "Abono de prueba anotado a mano; pey no lo tiene" }, NOW);
+    expect(r).toMatchObject({ wasFrozen: true, reviewed: 1 });
+    expect(await f.frozen()).toBe(false);
+    const [act] = await f.db.select().from(schema.riskActions).where(eq(schema.riskActions.merchantId, M));
+    expect(act).toMatchObject({ action: "descongelar", byName: "Joel", reviewed: [expect.objectContaining({ transaction_id: "FANTASMA", kind: "no_existe_en_proveedor" })] });
+    expect((await f.comercio()).at(-1)).toMatch(/Se descongelaron las salidas.*Lo hizo Joel/);
+
+    // La misma diferencia sigue en la ventana de 7 días, pero ya está revisada: no congela.
+    const again = await f.svc.reconcileProvider();
+    expect(again).toMatchObject({ ok: true, discrepancies: [] });
+    expect(await f.frozen()).toBe(false);
+
+    // Una diferencia nueva sí congela.
+    await f.db.insert(schema.deposits).values({ merchantId: M, claveRastreo: "pey:OTRO", amountCents: 700n, provider: "pey", receivedAt: ago(15) });
+    const fresh = await f.svc.reconcileProvider();
+    expect(fresh.discrepancies).toEqual([expect.objectContaining({ transaction_id: "OTRO" })]);
+    expect(await f.frozen()).toBe(true);
+  });
+
+  it("freno de emergencia sin SQL, con registro y aviso al comercio", async () => {
+    const f = await setup();
+    const kill = async () => (await f.db.select().from(schema.riskState).where(eq(schema.riskState.merchantId, M)))[0]?.killSwitch;
+    await setMerchantKillSwitch(f.db, M, true, { by: "Jordy", reason: "Ensayo del runbook de la final" }, NOW);
+    expect(await kill()).toBe(true);
+    expect((await f.comercio()).at(-1)).toMatch(/freno de emergencia.*Lo hizo Jordy/);
+    await setMerchantKillSwitch(f.db, M, false, { by: "Jordy", reason: "Fin del ensayo del runbook" }, NOW);
+    expect(await kill()).toBe(false);
+    const acts = await f.db.select().from(schema.riskActions).where(eq(schema.riskActions.merchantId, M));
+    expect(acts.map((a) => a.action)).toEqual(["frenar", "soltar_freno"]);
+    await expect(setMerchantKillSwitch(f.db, "m_no_existe", true, { by: "Jordy", reason: "Prueba de error" }, NOW)).rejects.toThrow(/No existe/);
   });
 
   it("monto distinto o transacción no pagada en pey → discrepancia", async () => {

@@ -43,7 +43,16 @@ export interface ServerOpts {
     /** «Probar la tienda de ejemplo» (por omisión, encendido). */
     sampleStore?: boolean;
   };
+  /** Mensajes por hora al intérprete entre TODAS las tiendas de ejemplo (por omisión, SAMPLE_CHAT_GLOBAL_PER_HOUR). */
+  sampleChatGlobalPerHour?: number;
 }
+
+/**
+ * Tope global de mensajes al intérprete (LLM) entre todas las tiendas de ejemplo juntas. Sin él, una IP
+ * podía crear 20 tiendas por hora con 60 mensajes cada una (1,200 llamadas por hora) y el tope global de
+ * tiendas permitía hasta 24,000. 600 por hora alcanza para decenas de visitantes a la vez.
+ */
+export const SAMPLE_CHAT_GLOBAL_PER_HOUR = 600;
 
 const ChatBody = z.object({
   text: z.string().min(1).max(1000),
@@ -126,6 +135,8 @@ export function buildServer(o: ServerOpts): FastifyInstance {
   // Tienda de ejemplo: se abre sin verificar a nadie, así que sus mensajes al intérprete (LLM) tienen
   // tope por hora. Las tiendas de personas verificadas no cambian.
   const sampleChat = new Map<string, number[]>();
+  const sampleChatAll: number[] = [];
+  const globalCap = o.sampleChatGlobalPerHour ?? SAMPLE_CHAT_GLOBAL_PER_HOUR;
   app.post("/api/chat", async (req, reply) => {
     const b = ChatBody.safeParse(json(req.body));
     if (!b.success) return reply.code(400).send({ error: "mensaje inválido" });
@@ -137,9 +148,15 @@ export function buildServer(o: ServerOpts): FastifyInstance {
       if (recent.length >= SAMPLE_CHAT_PER_HOUR) {
         return reply.code(429).send({ error: "La tienda de ejemplo ya recibió muchos mensajes esta hora. Crea tu cuenta para seguir." });
       }
+      while (sampleChatAll.length && sampleChatAll[0]! <= t - 3_600_000) sampleChatAll.shift();
+      if (sampleChatAll.length >= globalCap) {
+        o.log({ msg: "sample_chat_global_limit" });
+        return reply.code(429).send({ error: "Hay muchas visitas en la tienda de ejemplo en este momento. Intenta en unos minutos o usa los botones." });
+      }
       if (sampleChat.size > 10_000) sampleChat.clear();
       recent.push(t);
       sampleChat.set(st.merchantId, recent);
+      sampleChatAll.push(t);
     }
     await st.service.handleMerchantMessage(b.data.text, b.data.provenance);
     return { ok: true };

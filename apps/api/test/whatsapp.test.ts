@@ -152,6 +152,29 @@ describe("canal WhatsApp", () => {
     expect(await ledgerBalance(f.db, M, "1200", "c_chela")).toBe(5000n);
   });
 
+  it("con AUTO_COBRO_FIADO en tienda simulada con celular de prueba: la pregunta promete el cobro y el cobro sale", async () => {
+    const f = await setup({ chargeOnFiado: true });
+    // Como en la tienda de ejemplo: celular ficticio (empieza con 0) y permiso de mensajes.
+    await f.db.update(schema.customers).set({ phone: "+520123456789", optIn: true }).where(eq(schema.customers.id, "c_beto"));
+    await f.channel.handleInbound([f.text("Beto Ramírez se llevó $60")], f.svc);
+    expect(f.wa.sent.at(-1)!.body).toMatch(/^Anoto \$60\.00 de fiado a Beto Ramírez y le mando el cobro a su celular\. ¿Confirmas\?$/);
+    await f.channel.handleInbound([{ kind: "button", id: "b1", from: OWNER_WA, button_id: f.wa.sent.at(-1)!.buttons[0]!.id }], f.svc);
+    const charges = await f.db.select().from(schema.charges).where(eq(schema.charges.customerId, "c_beto"));
+    expect(charges.filter((c) => c.channel === "codi_pn" && c.amountCents === 6000n)).toHaveLength(1);
+  });
+
+  it("con AUTO_COBRO_FIADO y un cliente sin celular: la pregunta no promete el cobro y al confirmar no sale ninguno", async () => {
+    const f = await setup({ chargeOnFiado: true });
+    await f.db.update(schema.customers).set({ phone: null, optIn: true }).where(eq(schema.customers.id, "c_beto"));
+    await f.channel.handleInbound([f.text("Beto Ramírez se llevó $60")], f.svc);
+    expect(f.wa.sent.at(-1)!.body).toMatch(/^Anoto \$60\.00 de fiado a Beto Ramírez\. ¿Confirmas\?$/);
+    await f.channel.handleInbound([{ kind: "button", id: "b1", from: OWNER_WA, button_id: f.wa.sent.at(-1)!.buttons[0]!.id }], f.svc);
+    expect(await ledgerBalance(f.db, M, "1200", "c_beto")).toBe(6000n);
+    // Lo confirmado fue solo el fiado: ningún cobro (ni con referencia) y se explica por qué.
+    expect(await f.db.select().from(schema.charges).where(eq(schema.charges.customerId, "c_beto"))).toHaveLength(0);
+    expect(f.wa.sent.at(-1)!.body).toMatch(/No le (mandé el cobro|avisé a su banco)/);
+  });
+
   it("un reintento de Meta con el mismo id no se procesa dos veces", async () => {
     const f = await setup();
     const m = f.text("Doña Lupe se llevó $185");

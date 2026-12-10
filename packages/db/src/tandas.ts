@@ -3,6 +3,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db } from "./client.js";
 import { type AssertionVerifier, IntegrityError, loadVerifiedProposal, verifyApproval } from "./outflows.js";
 import { approvals, proposals, tandaCharges, tandaMembers, tandas } from "./schema.js";
+import { sampleCredentialId } from "./stores.js";
 
 export type TandaRow = typeof tandas.$inferSelect;
 export type TandaMemberRow = typeof tandaMembers.$inferSelect;
@@ -60,7 +61,13 @@ export async function tandaMembersOf(db: Db, tandaId: string): Promise<TandaMemb
  * Revalida antes de cada cobro: los integrantes, CLABEs, orden y monto en la base deben ser
  * exactamente los de la propuesta firmada, y la firma debe seguir siendo válida.
  */
-export async function verifyTandaIntegrity(db: Db, tandaId: string, verify: AssertionVerifier): Promise<boolean> {
+export async function verifyTandaIntegrity(
+  db: Db,
+  tandaId: string,
+  verify: AssertionVerifier,
+  /** Solo para una tienda de ejemplo con cobro simulado: acepta la aprobación marcada como de ejemplo (sin passkey). */
+  opts: { allowSampleApproval?: boolean } = {},
+): Promise<boolean> {
   const [t] = await db.select().from(tandas).where(eq(tandas.id, tandaId));
   if (!t) return false;
   let signed;
@@ -71,7 +78,11 @@ export async function verifyTandaIntegrity(db: Db, tandaId: string, verify: Asse
   }
   const [p] = await db.select().from(proposals).where(eq(proposals.id, t.proposalId));
   const [a] = await db.select().from(approvals).where(eq(approvals.id, t.approvalId));
-  if (!p || !a || a.proposalId !== p.id || !(await verifyApproval(db, a, p.proposalHash, verify))) return false;
+  if (!p || !a || a.proposalId !== p.id) return false;
+  // Tanda de ejemplo: no hay firma, pero la aprobación debe estar ligada al hash de esta misma propuesta.
+  const sampleOk =
+    opts.allowSampleApproval === true && a.credentialId === sampleCredentialId(t.merchantId) && a.merchantId === t.merchantId && a.proposalHash === p.proposalHash;
+  if (!sampleOk && !(await verifyApproval(db, a, p.proposalHash, verify))) return false;
   if (signed.merchant_id !== t.merchantId || signed.contribution_cents !== t.contributionCents) return false;
   if (signed.members.length !== t.membersCount) return false;
   const members = await tandaMembersOf(db, tandaId);

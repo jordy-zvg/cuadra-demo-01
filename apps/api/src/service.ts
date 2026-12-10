@@ -149,6 +149,7 @@ export class CuadraService {
       now: d.now,
       say: (thread, body, actions, template) => this.say(thread, body, actions, undefined, template),
       log: d.log,
+      ...(d.sample ? { sample: true } : {}),
     });
   }
 
@@ -429,6 +430,14 @@ export class CuadraService {
         }
         if (intent.kind === "add_credit") {
           const amount = formatMXN(BigInt(intent.amount_cents));
+          // Con AUTO_COBRO_FIADO, al confirmar también sale el cobro a su celular, si hoy se le puede
+          // mandar. Se decide aquí con la misma regla que usa el envío (planReminder con celular) y queda
+          // en la propuesta (charge_after): se ejecuta exactamente lo que dice la pregunta, ni más ni menos.
+          let alsoCharge = false;
+          if (!intent.charge_now && this.d.chargeOnFiado === true) {
+            const plan = await this.planReminder(r.row.id, { extraCents: BigInt(intent.amount_cents) });
+            alsoCharge = plan.ok && plan.phone !== null;
+          }
           const p = await this.newProposal(
             {
               type: "AddCredit",
@@ -436,14 +445,10 @@ export class CuadraService {
               amount_cents: intent.amount_cents,
               concept: intent.concept ?? (intent.charge_now ? "Cobro" : "Fiado"),
               ...(intent.charge_now ? { charge_now: true } : {}),
+              ...(alsoCharge ? { charge_after: true } : {}),
             },
             provenance,
           );
-          // Con AUTO_COBRO_FIADO, al confirmar también sale el cobro a su celular: se dice desde la pregunta
-          // (solo si el cliente puede recibirlo: aceptó mensajes y tiene un celular válido).
-          const alsoCharge =
-            !intent.charge_now && this.d.chargeOnFiado === true && realPhone10(r.row.phone) !== null &&
-            (await this.planReminder(r.row.id, { extraCents: BigInt(intent.amount_cents) })).ok;
           await this.say(
             "comercio",
             intent.charge_now
@@ -619,7 +624,10 @@ export class CuadraService {
       const [c] = await this.d.db.select().from(schema.customers).where(eq(schema.customers.id, parsed.customer_id));
       const bal = await ledgerBalance(this.d.db, this.d.merchantId, "1200", parsed.customer_id);
       await this.say("comercio", `Listo. ${c?.name} te debe ${formatMXN(bal)}.`);
-      if (parsed.charge_now || this.d.chargeOnFiado) await this.chargeAfterFiado(parsed.customer_id, parsed.provenance);
+      // Solo sale el cobro si se confirmó (charge_now o charge_after). Si no, con AUTO_COBRO_FIADO se
+      // explica por qué no se le mandó, sin mandar nada que no se haya confirmado.
+      if (parsed.charge_now || parsed.charge_after) await this.chargeAfterFiado(parsed.customer_id, parsed.provenance);
+      else if (this.d.chargeOnFiado) await this.explainNoChargeAfterFiado(parsed.customer_id, c?.name ?? "tu cliente");
       return;
     }
     if (parsed.type === "CreateCustomer") {
@@ -755,6 +763,15 @@ export class CuadraService {
    * mensajes, horario, espera entre recordatorios, un solo cobro abierto); si alguna lo impide, se le
    * dice al comercio por qué y el fiado queda anotado igual.
    */
+  /** AUTO_COBRO_FIADO sin cobro confirmado: dice por qué no se le mandó (nunca manda nada). */
+  private async explainNoChargeAfterFiado(customerId: string, name: string): Promise<void> {
+    const plan = await this.planReminder(customerId);
+    if (!plan.ok) await this.say("comercio", `ℹ️ No le avisé a su banco todavía. ${plan.message}`);
+    else if (plan.phone === null) {
+      await this.say("comercio", `ℹ️ No le mandé el cobro: ${name} no tiene un celular válido para CoDi. Si está en la tienda, cóbrale con “QR para ${name}”.`);
+    }
+  }
+
   private async chargeAfterFiado(customerId: string, provenance: Provenance): Promise<void> {
     const plan = await this.planReminder(customerId);
     if (!plan.ok) {

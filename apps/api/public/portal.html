@@ -113,6 +113,28 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .act{display:flex;align-items:center;gap:.55rem;min-height:3rem;margin-top:1rem;padding:.55rem .9rem;border-radius:var(--r-pill);border:1.5px solid var(--card-line);background:var(--surface);color:var(--ink);font-weight:700;font-size:.95rem;line-height:1.2;text-align:left}
 .act .ico{width:1.45rem;height:1.45rem;color:var(--glyph)}
 .act--wide{width:100%;justify-content:center}
+/* Recorrido guiado (tiendas de prueba): 4 pasos que se palomean solos según lo que ya pasó. */
+.tour{margin-top:1.1rem;padding:.95rem 1rem 1rem;border-radius:var(--r-xl);background:var(--surface);border:1.5px solid var(--primary);box-shadow:var(--shadow-1)}
+.tour .k{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:0;font-weight:800}
+.tour .k .linkish{min-height:2.4rem;font-size:.85rem;font-weight:600}
+.tour ol{list-style:none;margin:.6rem 0 0;padding:0;display:flex;flex-direction:column;gap:.45rem}
+.tour li{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-radius:var(--r-md);background:var(--bg)}
+.tour li .n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--glyph-bg);color:var(--glyph);font-weight:800;font-size:.85rem}
+.tour li.ok .n{background:var(--ok);color:#fff}
+.tour li .t{flex:1;min-width:0;font-weight:600;line-height:1.25}
+.tour li.ok .t{color:var(--ink-2);text-decoration:line-through}
+.tour li .btn{flex:none;min-height:2.6rem;padding:.3em .9em;font-size:.9rem}
+.tour .fin{margin:.6rem 0 0;color:var(--ok);font-weight:700}
+/* Tanda sin pozo en el Inicio: ronda, a quién le toca y quién ya pagó. */
+.tanda-card{margin-top:1.3rem;padding:.95rem 1rem 1rem;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--card-line);box-shadow:var(--shadow-1)}
+.tanda-card .k{display:flex;align-items:center;gap:.35rem;margin:0;color:var(--accent);font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+.tanda-card .q{margin:.35rem 0 0;font-size:1.05rem;font-weight:700;line-height:1.3}
+.tanda-card .why{margin:.25rem 0 0;color:var(--ink-2);font-size:.85rem}
+.tanda-card ul{list-style:none;margin:.7rem 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.tanda-card li{display:flex;flex-direction:column;gap:.2rem;padding:.5rem .6rem;border-radius:var(--r-md);background:var(--bg);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.tanda-card li .st{align-self:flex-start;font-size:.75rem}
+.tanda-card .row{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}
+.tanda-card .row .btn{flex:1 1 9rem;min-height:2.8rem}
 .write{margin-top:1.3rem;padding:.9rem;border-radius:var(--r-xl);border:1.5px solid var(--card-line);background:var(--surface);box-shadow:var(--shadow-1)}
 .write label{display:flex;align-items:center;gap:.4rem;font-weight:700;margin-bottom:.5rem}
 .write label .ico{color:var(--glyph)}
@@ -700,7 +722,8 @@ SCREENS.home = async () => {
     if (fresh) { try { navigator.vibrate?.([80, 60, 160]); } catch {} }
   }, 4000);
 };
-const homeSig = () => JSON.stringify([state.customers.map((c) => c.owes), (state.charges || []).map((c) => c.status), state.paid_today?.total]);
+const homeSig = () => JSON.stringify([state.customers.map((c) => c.owes), (state.charges || []).map((c) => c.status), state.paid_today?.total,
+  state.tanda ? [state.tanda.round, state.tanda.status, state.tanda.members.map((m) => m.state)] : null, (state.entries || []).length]);
 const paidN = () => (state.charges || []).filter((c) => c.status === "paid").length;
 const lastPaidMsg = () => [...(state.messages || [])].reverse().find((m) => m.thread === "comercio" && /^💰 /.test(m.body));
 // Sugerencias descartadas con «Ahora no» (solo mientras la página esté abierta).
@@ -712,6 +735,66 @@ const debtorRow = (c, env) => `<button class="opt" type="button" data-cli="${esc
       <span class="av" aria-hidden="true">${esc(initials(c.name))}</span>
       <span class="t">${esc(c.name)}<span class="row2"><span class="st ${env ? "" : "st--warn"}">${ic(env ? "send" : "schedule")}${env ? "Cobro enviado" : "Debe"}</span><span class="amt amt--debe money">${esc(mxn(c.owes))}</span></span></span>
       ${ic("chevron_right")}</button>`;
+// ---------- recorrido guiado (tiendas de prueba) ----------
+// Los pasos se palomean solos con lo que ya pasó en la tienda desde que empezó el recorrido. El inicio y
+// «Ocultar» se recuerdan en este teléfono mientras la pestaña esté abierta (si no se puede, solo en memoria).
+const tourMem = {};
+const tourGet = (k) => { try { return sessionStorage.getItem(k) ?? tourMem[k] ?? null; } catch { return tourMem[k] ?? null; } };
+const tourSet = (k, v) => { tourMem[k] = v; try { sessionStorage.setItem(k, v); } catch {} };
+function tourState() {
+  const key = `cuadra.tour.${state.merchant?.id || ""}`;
+  if (tourGet(`${key}.hidden`) === "1") return null;
+  // Lo que ya existía al empezar (asientos y cobros) no cuenta: así los datos de ejemplo no palomean nada.
+  if (!tourGet(`${key}.start`)) {
+    tourSet(`${key}.start`, JSON.stringify({
+      entry: Math.max(0, ...(state.entries || []).map((e) => Number(e.id))),
+      charges: (state.charges || []).map((c) => c.id),
+      round: state.tanda?.round ?? 0,
+    }));
+  }
+  let start; try { start = JSON.parse(tourGet(`${key}.start`)); } catch { start = { entry: 0, charges: [], round: 0 }; }
+  const oldCharge = new Set(start.charges || []);
+  const newCharges = (state.charges || []).filter((c) => !oldCharge.has(c.id));
+  const round0 = Number(start.round || 0);
+  const steps = [
+    { t: "Anota un fiado", ok: (state.entries || []).some((e) => e.kind === "fiado" && Number(e.id) > start.entry), go: "fiado", b: "Anotar" },
+    { t: "Mándale el cobro a alguien", ok: newCharges.length > 0, go: "cobrar", b: "Cobrar" },
+    { t: "Simula que te paga y mira cómo se anota solo", ok: newCharges.some((c) => c.status === "paid"), go: "cobrar", b: "Cobrar" },
+  ];
+  if (state.tanda) steps.push({ t: "Cobra la ronda de la tanda", ok: (state.tanda.round ?? 0) > round0, go: "tanda", b: "Ver tanda" });
+  return { key, steps };
+}
+const tourCard = (tour) => {
+  const done = tour.steps.every((x) => x.ok);
+  const next = tour.steps.findIndex((x) => !x.ok);
+  return `<section class="tour" aria-label="Prueba Cuadra en ${tour.steps.length} pasos">
+    <p class="k"><span>${ic("touch_app")} Prueba Cuadra en ${tour.steps.length} pasos</span><button class="linkish" type="button" id="tour-hide">Ocultar</button></p>
+    <ol>${tour.steps.map((x, i) => `<li class="${x.ok ? "ok" : ""}"><span class="n">${x.ok ? ic("done") : i + 1}</span><span class="t">${esc(x.t)}</span>${!x.ok && i === next ? `<button class="btn" type="button" data-tour="${esc(x.go)}">${esc(x.b)}</button>` : ""}</li>`).join("")}</ol>
+    ${done ? `<p class="fin">${ic("check_circle")} ¡Listo! Así cuadra la libreta todos los días, sin que tú hagas cuentas.</p>` : ""}
+  </section>`;
+};
+/** Tarjeta de la tanda sin pozo: ronda, a quién le toca, quién ya pagó y el siguiente paso. */
+const tandaCard = (t) => {
+  const recip = t.members.find((m) => m.state === "recibe");
+  const faltan = t.members.filter((m) => m.state === "falta");
+  const complete = t.round > 0 && faltan.length === 0;
+  const done = t.status === "done" || (complete && t.round >= t.members_count);
+  const label = { recibe: ["Le toca", "send", ""], "pagó": ["Pagó", "check_circle", "st--ok"], falta: ["Falta", "schedule", "st--warn"], esperando: ["En espera", "schedule", ""] };
+  let action = "";
+  if (t.status === "frozen") action = `<p class="why">${ic("block")} La tanda está congelada: algo no coincide con lo que se firmó.</p>`;
+  else if (done) action = `<p class="why">${ic("check_circle")} La tanda terminó: todos recibieron su turno.</p>`;
+  else if (t.round === 0 || complete) action = `<div class="row"><button class="btn" type="button" id="tanda-next">${ic("send")}Cobrar la ronda ${t.round + 1}</button></div>`;
+  else if (state.simulated) action = `<div class="row"><button class="btn" type="button" id="tanda-sim">${ic("payments")}Simular que pagan los que faltan</button></div>`;
+  else action = `<p class="why">Faltan ${faltan.length} aportaciones. A cada quien le llegó su solicitud CoDi.</p>`;
+  return `<section class="tanda-card" id="tanda-card" aria-label="Tanda ${esc(t.name)}">
+    <p class="k">${ic("group_add")}Tanda sin pozo</p>
+    <p class="q">${esc(t.name)} · ronda ${t.round || 0} de ${t.members_count}</p>
+    <p class="why">${recip ? `Le toca a <b>${esc(recip.name)}</b>: recibe ${esc(mxn(t.pot))} directo en su cuenta.` : `Aportación de ${esc(mxn(t.contribution))} por persona.`} El dinero no pasa por ti ni por Cuadra.</p>
+    <ul>${t.members.map((m) => { const [w, i, c] = label[m.state] || label.esperando; return `<li>${esc(m.name)}<span class="st ${c}">${ic(i)}${w}</span></li>`; }).join("")}</ul>
+    ${action}
+  </section>`;
+};
+
 function renderHome(fresh) {
   const owes = state.customers.reduce((a, c) => a + BigInt(c.owes), 0n);
   // Quién debe, de más a menos. "Cobro enviado": tiene una solicitud CoDi viva (no vencida ni pagada).
@@ -735,6 +818,7 @@ function renderHome(fresh) {
   // su razón y «Ahora no». Nunca se mueve dinero desde aquí: «Cobrarle» abre el mismo paso de siempre.
   const sug = !frozen && deudores.find((c) => !openFor.has(c.id) && !sugHidden.has(c.id));
   const [pesos, cts] = splitMxn(mxn(owes));
+  const tour = state.simulated ? tourState() : null;
   app.innerHTML = `
     <section class="hero">
       <p class="date">${esc(new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }))}</p>
@@ -750,6 +834,7 @@ function renderHome(fresh) {
       <div class="today"><span>${ic("paid")}Hoy cobraste</span><b class="money">${esc(mxn(paidToday))}</b></div>
     </section>
     ${frozen ? `<div class="alert">${ic("block")}<span>Por seguridad, los pagos a proveedores están detenidos. Los cobros siguen funcionando.</span></div>` : ""}
+    ${tour ? tourCard(tour) : ""}
     <h2 class="sr-only">¿Qué quieres hacer?</h2>
     <div class="tiles">
       <button class="tile tile--sun" type="button" data-go="fiado"><span class="sq">${ic("edit_note")}</span>Anotar fiado</button>
@@ -768,6 +853,7 @@ function renderHome(fresh) {
       ${debtors ? `<button class="linkish" type="button" data-go="deben">${debtors > 3 ? `Ver todos (${debtors})` : "Ver todos"}</button>` : ""}
     </div>
     ${debtors ? `<div class="list">${top}</div>` : `<p class="empty">${ic("check_circle")} Nadie te debe ahorita.</p>`}
+    ${state.tanda ? tandaCard(state.tanda) : ""}
     <form class="write" id="wf">
       <label for="wt">${ic("chat")}O escríbelo como en WhatsApp</label>
       <div class="row"><input id="wt" type="text" autocomplete="off" placeholder="Ej. ${esc(exName)} se llevó $50"><button class="go btn" type="submit">${ic("send")}Enviar</button></div>
@@ -785,6 +871,24 @@ function renderHome(fresh) {
     $("#sug-no").onclick = () => { sugHidden.add(sug.id); renderHome(); };
   }
   $("#logout").onclick = logout;
+  if (tour) {
+    $("#tour-hide").onclick = () => { tourSet(`${tour.key}.hidden`, "1"); renderHome(); };
+    app.querySelectorAll("[data-tour]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.tour === "tanda") $("#tanda-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      else go(b.dataset.tour);
+    }));
+  }
+  const tn = $("#tanda-next"); if (tn) tn.onclick = () => { tn.disabled = true; send("Cobra la tanda"); };
+  const ts = $("#tanda-sim");
+  if (ts) ts.onclick = async () => {
+    ts.disabled = true;
+    try {
+      const r = await fetch("/api/sim/tanda/pay-all", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      checkAuth(r);
+      await load();
+      renderHome();
+    } catch (e) { if (!(e instanceof NeedLogin)) { ts.disabled = false; window.cuadraNet?.fail(); } }
+  };
   if (fresh) {
     const m = /^💰 (.+?) pagó (\$[\d,.]+)/.exec(fresh.body);
     app.querySelector(".home-main").insertAdjacentHTML("afterbegin", `<div class="live-paid" role="status">${ic("check_circle")}<span>${esc(m ? `${m[1]} te pagó ${m[2]}. Se anotó solo.` : "Entró un pago. Se anotó solo.")}</span></div>`);

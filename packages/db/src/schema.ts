@@ -54,6 +54,9 @@ export const portalAccounts = pgTable("portal_accounts", {
   llaveSub: text("llave_sub"),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: ts("locked_until"),
+  /** Bloqueos por NIP equivocado acumulados: cada uno dura más (ver PIN_LOCK_STEPS_MIN en auth.ts). */
+  pinLocks: integer("pin_locks").notNull().default(0),
+  pinLastLockAt: ts("pin_last_lock_at"),
   /** Cuándo la persona probó por WhatsApp que el celular es suyo (null: sin verificar). */
   phoneVerifiedAt: ts("phone_verified_at"),
   /** Hash del código que Cuadra manda por WhatsApp y la persona escribe en el portal (nunca el código). */
@@ -379,6 +382,31 @@ export const tandaCharges = pgTable("tanda_charges", {
   createdAt: ts("created_at").notNull().defaultNow(),
   paidAt: ts("paid_at"),
 });
+
+/** Acciones de riesgo hechas a mano (descongelar, freno de emergencia): quién y por qué. */
+export const riskActions = pgTable("risk_actions", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  merchantId: text("merchant_id").notNull(),
+  action: text("action").$type<"descongelar" | "frenar" | "soltar_freno">().notNull(),
+  byName: text("by_name").notNull(),
+  reason: text("reason").notNull(),
+  reviewed: jsonb("reviewed").$type<Array<{ provider: string; kind: string; transaction_id: string; detail: string }>>().notNull().default([]),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+/** Diferencias con el proveedor ya revisadas al descongelar: la conciliación no vuelve a congelar por ellas. */
+export const reviewedDiscrepancies = pgTable(
+  "reviewed_discrepancies",
+  {
+    merchantId: text("merchant_id").notNull(),
+    provider: text("provider").notNull(),
+    transactionId: text("transaction_id").notNull(),
+    kind: text("kind").notNull(),
+    actionId: bigint("action_id", { mode: "number" }).notNull(),
+    reviewedAt: ts("reviewed_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.provider, t.transactionId, t.kind] })],
+);
 
 export const providerReconciliationRuns = pgTable("provider_reconciliation_runs", {
   id: bigserial("id", { mode: "number" }).primaryKey(),

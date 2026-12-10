@@ -5,12 +5,13 @@
  */
 import { randomUUID } from "node:crypto";
 import { and, eq, like, ne } from "drizzle-orm";
-import { abonoIdentificado, fiado } from "@cuadra/core";
+import { Proposal, abonoIdentificado, clabeCheckDigit, fiado, recipientOf } from "@cuadra/core";
+import { saveProposal } from "./proposals-repo.js";
 import { bankSimCredit } from "./bank-sim.js";
 import { realPhone10 } from "./charges.js";
 import type { Db } from "./client.js";
 import { ledgerBalance, postEntries } from "./ledger-repo.js";
-import { charges, customers, merchants, merchantUsers, portalAccounts, riskState } from "./schema.js";
+import { approvals, charges, customers, merchants, merchantUsers, passkeyCredentials, portalAccounts, proposals, riskState, tandaCharges, tandaMembers, tandas } from "./schema.js";
 
 export interface StoreRef {
   merchantId: string;
@@ -173,5 +174,67 @@ export async function createSampleStore(db: Db, now: Date): Promise<StoreRef & {
       }
     }
   }
+  await createSampleTanda(db, ref, fake, now);
   return { ...ref, phone10 };
+}
+
+/**
+ * Credencial de la aprobación de una tanda de ejemplo: no hay passkey detrás (llave pública vacía y dueño
+ * sin verificar, así que no sirve para aprobar ningún pago). verifyTandaIntegrity la acepta solo para la
+ * tanda de esa misma tienda y solo si TandaFlow lo permite (tienda de ejemplo con cobro simulado).
+ */
+export const sampleCredentialId = (merchantId: string) => `sample:${merchantId}`;
+
+/**
+ * Tanda de ejemplo (8-dic-2026): 4 integrantes con celulares ficticios y CLABEs de prueba, ronda 1 ya
+ * pagada y lista para cobrar la ronda 2. Tiene su propuesta CreateTanda con hash real (los integrantes
+ * se siguen comparando antes de cada ronda); lo único que no tiene es firma con passkey, porque la tienda
+ * de ejemplo no tiene dueño verificado. La aprobación queda marcada como de ejemplo y TandaFlow solo la
+ * acepta en una tienda de ejemplo con cobro simulado.
+ */
+async function createSampleTanda(db: Db, ref: StoreRef, fake: () => string, now: Date): Promise<void> {
+  const uid = (p: string) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  const clabe = (first17: string) => first17 + clabeCheckDigit(first17);
+  const members = [
+    { name: "Rosa Martínez", clabe: clabe("00218000000000011") },
+    { name: "Juan Pérez", clabe: clabe("01218000000000022") },
+    { name: "Lucía Gómez", clabe: clabe("01418000000000033") },
+    { name: "Tere Ramos", clabe: clabe("07218000000000044") },
+  ].map((m) => ({ ...m, phone: fake() }));
+  const contribution = 50_000n;
+  const proposal = Proposal.parse({
+    merchant_id: ref.merchantId, provenance: "user_direct", type: "CreateTanda",
+    name: "Tanda del mercado", contribution_cents: contribution, period: "week", members,
+  });
+  const pid = uid("pr");
+  const saved = await saveProposal(db, { id: pid, actorId: ref.ownerId, proposal });
+  await db.update(proposals).set({ status: "done", updatedAt: now }).where(eq(proposals.id, pid));
+  const credentialId = sampleCredentialId(ref.merchantId);
+  await db.insert(passkeyCredentials).values({ id: credentialId, merchantUserId: ref.ownerId, publicKey: new Uint8Array(0), createdAt: now });
+  const aid = uid("apr_sample");
+  await db.insert(approvals).values({
+    id: aid, merchantId: ref.merchantId, proposalId: pid, proposalHash: saved.proposalHash,
+    credentialId, assertion: {}, createdAt: now, expiresAt: now, usedAt: now,
+  });
+  const tandaId = uid("tnd");
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 3600_000);
+  await db.insert(tandas).values({
+    id: tandaId, merchantId: ref.merchantId, name: "Tanda del mercado", contributionCents: contribution, period: "week",
+    membersCount: members.length, proposalId: pid, approvalId: aid, currentRound: 1, status: "active", createdAt: weekAgo,
+  });
+  await db.insert(tandaMembers).values(members.map((m, i) => ({
+    tandaId, position: i + 1, name: m.name, phone: m.phone, clabe: m.clabe,
+    // Cuenta simulada ya activa: en la tienda de ejemplo no hay alta real en pey.
+    bankAccountId: `sample_ba_${i + 1}`, bankAccountStatus: "ACTIVE",
+  })));
+  // Ronda 1 ya completa: le tocó a Rosa y los otros tres pagaron.
+  const recipient = recipientOf(1, members.length);
+  for (let payer = 1; payer <= members.length; payer++) {
+    if (payer === recipient) continue;
+    await db.insert(tandaCharges).values({
+      id: uid("tch"), tandaId, round: 1, payerPosition: payer, recipientPosition: recipient, amountCents: contribution,
+      provider: "simulado", status: "paid", transactionId: `sample:${tandaId}:1:${payer}`, paidCents: contribution,
+      createdAt: weekAgo, paidAt: new Date(weekAgo.getTime() + 3600_000),
+    });
+  }
 }

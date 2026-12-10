@@ -1,8 +1,9 @@
 // Service worker del portal (/login). Solo guarda la "cáscara" de la página para que abra rápido
 // y sin internet muestre el aviso de conexión. NUNCA guarda /api/*: saldos, cobros y pagos
 // siempre se piden en vivo al servidor.
-const CACHE = "cuadra-portal-v30";
-// v30: barra de abajo de vidrio claro que se esconde al bajar y vuelve al subir.
+const CACHE = "cuadra-portal-v31";
+// v31: barra de abajo de vidrio claro que se esconde al bajar y vuelve al subir.
+// v30: recorrido guiado y tanda en el Inicio de la tienda de prueba.
 // v29: sin el botón «Letra grande» (la letra ya es grande para todos).
 // v28: identidad 3.0 «Cobalto y girasol» (Figtree, barra de abajo con palabras, «¡Pagado!» a pantalla completa).
 // v26: tienda de ejemplo, «¡Pagado!» a pantalla completa, Inicio vivo y caja «Escríbelo».

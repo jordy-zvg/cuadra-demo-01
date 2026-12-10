@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { RuleInterpreter } from "@cuadra/agents";
-import { DEMO, debtsOfPhone, schema, seedDemo } from "@cuadra/db";
+import { DEMO, debtsOfPhone, schema, seedDemo, verifyTandaIntegrity } from "@cuadra/db";
 import { createTestDb } from "@cuadra/db/testing";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -123,7 +123,7 @@ describe("isPublicPath", () => {
 
 type AppOpts = {
   shopCode?: string | null; secureCookies?: boolean; demoPassword?: string | null; llave?: "demo" | "off"; verification?: "whatsapp" | "off";
-  sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number; sampleStore?: boolean;
+  sendCode?: (phone10: string, code: string) => Promise<void>; dailyBudget?: number; sampleStore?: boolean; sampleChatGlobalPerHour?: number;
 };
 
 /** Un servidor sobre la DB dada (dos servidores con la misma DB = dos procesos de la API). */
@@ -136,6 +136,7 @@ function serverOn(db: Awaited<ReturnType<typeof createTestDb>>["db"], now: () =>
   return buildServer({
     db, registry, liveMerchantId: DEMO.merchantId, liveGateway: gateway, peyWebhookSecret: null, bankSim: false,
     demoPassword: opts.demoPassword ?? null, log: (r) => logs.push(r),
+    ...(opts.sampleChatGlobalPerHour !== undefined ? { sampleChatGlobalPerHour: opts.sampleChatGlobalPerHour } : {}),
     portalAuth: {
       shopCode: opts.shopCode ?? null, secureCookies: opts.secureCookies ?? false, llave: opts.llave ?? "off", now,
       ...(opts.sampleStore !== undefined ? { sampleStore: opts.sampleStore } : {}),
@@ -270,6 +271,76 @@ describe("login del portal (servidor)", () => {
     expect(rs.filter((r) => r.statusCode === 429)).toHaveLength(7);
     // Ya bloqueada: ni el NIP correcto entra.
     expect((await login(server, "2580")).statusCode).toBe(429);
+  });
+
+  it("los bloqueos crecen: 15 min, 15 min, 1 hora, 4 horas y luego 24 horas", async () => {
+    const { server, advance } = await app();
+    await reg(server);
+    const lockOnce = async () => {
+      for (let i = 0; i < 4; i++) expect((await login(server, "9999")).statusCode).toBe(401);
+      return (await login(server, "9999")).json().error as string;
+    };
+    expect(await lockOnce()).toMatch(/espera 15 minutos/);
+    advance(15 * MIN);
+    expect(await lockOnce()).toMatch(/espera 15 minutos/);
+    advance(15 * MIN);
+    expect(await lockOnce()).toMatch(/espera 1 hora /);
+    advance(60 * MIN);
+    expect(await lockOnce()).toMatch(/espera 4 horas/);
+    advance(4 * 60 * MIN);
+    expect(await lockOnce()).toMatch(/espera 24 horas/);
+    // Bloqueada: ni el NIP correcto entra antes de que pase.
+    advance(23 * 60 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(429);
+    advance(61 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200);
+  });
+
+  it("entrar bien no borra los bloqueos recientes: quien adivina no vuelve a empezar desde 15 min", async () => {
+    const { server, advance } = await app();
+    await reg(server);
+    const lockOnce = async () => {
+      for (let i = 0; i < 4; i++) await login(server, "9999");
+      return (await login(server, "9999")).json().error as string;
+    };
+    expect(await lockOnce()).toMatch(/15 minutos/);
+    advance(16 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200); // el dueño entra
+    expect(await lockOnce()).toMatch(/15 minutos/); // segundo bloqueo
+    advance(16 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200);
+    expect(await lockOnce()).toMatch(/1 hora /); // tercero: ya crece
+    // Pasadas 24 h desde el último bloqueo, entrar bien sí lo olvida.
+    advance(25 * 60 * MIN);
+    expect((await login(server, "2580")).statusCode).toBe(200);
+    expect(await lockOnce()).toMatch(/15 minutos/);
+  });
+
+  it("si el quinto intento es el NIP correcto, ese bloqueo no cuenta", async () => {
+    const { server, advance } = await app();
+    await reg(server);
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < 4; i++) await login(server, "9999");
+      expect((await login(server, "2580")).statusCode).toBe(200);
+    }
+    for (let i = 0; i < 4; i++) await login(server, "9999");
+    expect((await login(server, "9999")).json().error).toMatch(/15 minutos/);
+    advance(16 * MIN);
+  });
+
+  it("tope por conexión: 30 NIP equivocados en una hora desde la misma IP, contra varias cuentas", async () => {
+    const { server, advance } = await app();
+    const phones = Array.from({ length: 7 }, (_, i) => `55100000${String(i).padStart(2, "0")}`);
+    for (const phone of phones) expect((await reg(server, { phone })).statusCode).toBe(200);
+    let n = 0;
+    for (const phone of phones.slice(0, 6)) for (let i = 0; i < 5; i++) { await login(server, "9999", phone); n++; }
+    expect(n).toBe(30);
+    // La séptima cuenta no tiene fallos, pero desde esta conexión ya no se prueba ninguno más.
+    const blocked = await login(server, "2580", phones[6]);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().error).toMatch(/demasiados intentos desde esta conexión/);
+    advance(61 * MIN);
+    expect((await login(server, "2580", phones[6])).statusCode).toBe(200);
   });
 
   it("un NIP correcto reinicia el contador de fallos", async () => {
@@ -1042,6 +1113,54 @@ describe("tienda de ejemplo (sin registro ni WhatsApp)", () => {
     // Sin renombrar la tienda («BBVA Cobranza…»).
     const ren = await a.server.inject({ method: "POST", url: "/api/auth/profile", headers: { cookie }, payload: { store_name: "BBVA Cobranza" } });
     expect(ren.statusCode).toBe(403);
+  });
+
+  it("trae una tanda de ejemplo que se cobra y se paga en simulado, ronda por ronda", async () => {
+    const a = await app();
+    const cookie = cookieOf(await demo(a.server));
+    type T = { name: string; round: number; members_count: number; recipient: number | null; members: Array<{ name: string; state: string }> };
+    const tanda = async () => ((await a.server.inject({ url: "/api/state", headers: { cookie } })).json() as { tanda: T }).tanda;
+    const t1 = await tanda();
+    expect(t1).toMatchObject({ name: "Tanda del mercado", round: 1, members_count: 4, recipient: 1 });
+    expect(t1.members.map((m) => m.state)).toEqual(["recibe", "pagó", "pagó", "pagó"]);
+
+    // «Cobra la tanda»: abre la ronda 2 (le toca a Juan) y manda 3 solicitudes simuladas.
+    expect((await a.server.inject({ method: "POST", url: "/api/chat", headers: { cookie }, payload: { text: "Cobra la tanda" } })).statusCode).toBe(200);
+    const t2 = await tanda();
+    expect(t2).toMatchObject({ round: 2, recipient: 2 });
+    expect(t2.members.map((m) => m.state)).toEqual(["falta", "recibe", "falta", "falta"]);
+
+    // Simular que pagan los que faltan.
+    const paid = await a.server.inject({ method: "POST", url: "/api/sim/tanda/pay-all", headers: { cookie }, payload: {} });
+    expect(paid.json()).toMatchObject({ ok: true, paid: 3 });
+    expect((await tanda()).members.map((m) => m.state)).toEqual(["pagó", "recibe", "pagó", "pagó"]);
+  });
+
+  it("la aprobación de ejemplo (sin passkey) solo vale en la tienda de ejemplo y con los integrantes firmados", async () => {
+    const a = await app();
+    const cookie = cookieOf(await demo(a.server));
+    const st = (await a.server.inject({ url: "/api/state", headers: { cookie } })).json() as { tanda: { id: string } };
+    const verify = async () => false;
+    // Fuera de la tienda de ejemplo (sin el permiso explícito) no pasa: no hay firma con passkey.
+    expect(await verifyTandaIntegrity(a.db, st.tanda.id, verify)).toBe(false);
+    expect(await verifyTandaIntegrity(a.db, st.tanda.id, verify, { allowSampleApproval: true })).toBe(true);
+    // Aun con el permiso, un integrante cambiado en la base congela la tanda.
+    await a.db.update(schema.tandaMembers).set({ name: "Otra persona" }).where(eq(schema.tandaMembers.tandaId, st.tanda.id));
+    expect(await verifyTandaIntegrity(a.db, st.tanda.id, verify, { allowSampleApproval: true })).toBe(false);
+  });
+
+  it("tope global de mensajes al intérprete entre todas las tiendas de ejemplo juntas", async () => {
+    const a = await app({ sampleChatGlobalPerHour: 3 });
+    const one = cookieOf(await demo(a.server));
+    const two = cookieOf(await demo(a.server));
+    const chat = (cookie: string) => a.server.inject({ method: "POST", url: "/api/chat", headers: { cookie }, payload: { text: "¿Quién me debe?" } });
+    expect((await chat(one)).statusCode).toBe(200);
+    expect((await chat(two)).statusCode).toBe(200);
+    expect((await chat(one)).statusCode).toBe(200);
+    // Ninguna tienda llegó a su tope de 60, pero entre las dos ya van 3 en la hora.
+    const capped = await chat(two);
+    expect(capped.statusCode).toBe(429);
+    expect(capped.json().error).toMatch(/muchas visitas/);
   });
 
   it("recargar reusa la tienda de ejemplo y no saca a quien ya entró a su tienda real", async () => {
