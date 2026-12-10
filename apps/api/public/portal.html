@@ -347,19 +347,27 @@ button,.opt,.keys button{touch-action:manipulation}
 
 /* ===================== Identidad 3.0 «Cobalto y girasol» ===================== */
 /* Barra de abajo: flotante, de vidrio oscuro, cada ícono con su palabra; la sección actual en girasol. */
-.tabbar{position:fixed;z-index:40;left:50%;bottom:max(10px, env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 20px),540px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;border-radius:26px;background:var(--tabbar-solid);box-shadow:0 12px 30px rgba(6,8,18,.35)}
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.tabbar{background:var(--tabbar);-webkit-backdrop-filter:saturate(1.6) blur(20px);backdrop-filter:saturate(1.6) blur(20px)}}
+/* Barra de abajo de vidrio esmerilado: deja ver lo que pasa detrás (difuminado) y sigue legible.
+   El texto va en tinta sobre vidrio claro (AA aun con la tarjeta cobalto detrás). Se esconde al bajar
+   y vuelve al subir, al detenerte un momento, al llegar al final o al usar el teclado. */
+.tabbar{position:fixed;z-index:40;left:50%;bottom:max(12px, env(safe-area-inset-bottom));width:min(calc(100% - 24px),540px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;border-radius:28px;
+  background:var(--tabbar-solid);color:var(--tabbar-ink);border:1px solid var(--tabbar-line);
+  box-shadow:inset 0 1px 0 var(--tabbar-hi),0 10px 30px -6px rgba(14,21,48,.28),0 2px 6px rgba(14,21,48,.08);
+  transform:translate(-50%,0);transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .24s ease;will-change:transform}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.tabbar{background:var(--tabbar);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px)}}
 @media (prefers-reduced-transparency: reduce){.tabbar{background:var(--tabbar-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
-.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:62px;padding:6px 2px;border:0;border-radius:20px;background:transparent;color:#C9CEE3;font-family:var(--font-body);font-size:16px;font-weight:700;line-height:1.1;touch-action:manipulation}
+.tabbar.tabbar--away{transform:translate(-50%,calc(100% + 28px));opacity:0;pointer-events:none}
+@media (prefers-reduced-motion: reduce){.tabbar{transition:opacity .15s linear}}
+.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:62px;padding:6px 2px;border:0;border-radius:22px;background:transparent;color:inherit;font-family:var(--font-body);font-size:16px;font-weight:700;line-height:1.1;touch-action:manipulation}
 .tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tabbar .ico{width:26px;height:26px;padding:2px 12px;box-sizing:content-box;border-radius:999px;vertical-align:0}
-.tabbar button[aria-current="page"]{color:var(--c-sun)}
+.tabbar .ico{width:26px;height:26px;padding:2px 12px;box-sizing:content-box;border-radius:999px;vertical-align:0;transition:background-color .2s ease}
+.tabbar button[aria-current="page"]{font-weight:900}
 .tabbar button[aria-current="page"] .ico{background:var(--c-sun);color:var(--c-sun-ink)}
-.tabbar button:focus-visible{outline:3px solid var(--c-sun);outline-offset:-3px}
-@media (hover:hover) and (pointer:fine){.tabbar button:hover{background:rgba(255,255,255,.08)}}
-.tabbar .badge-n{position:absolute;top:2px;left:calc(50% + 8px);min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--c-sun);color:var(--c-sun-ink);font-size:13px;font-weight:900;line-height:22px;text-align:center;box-shadow:0 0 0 2px var(--tabbar-solid)}
+.tabbar button:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+@media (hover:hover) and (pointer:fine){.tabbar button:hover{background:var(--tabbar-hover)}}
+.tabbar .badge-n{position:absolute;top:2px;left:calc(50% + 8px);min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--c-sun);color:var(--c-sun-ink);font-size:13px;font-weight:900;line-height:22px;text-align:center;box-shadow:0 0 0 2px var(--surface)}
 .tabbar[hidden],.tabbar .badge-n[hidden]{display:none}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tabbar{border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.6)}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tabbar{box-shadow:inset 0 1px 0 var(--tabbar-hi),0 12px 30px rgba(0,0,0,.6)}}
 body.tabs .netbar,body.tabs .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 body.tabs #app,body.tabs #app > .hero + .sheet{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 @media (max-width:379px){.tabbar .ico{padding:2px 8px}}
@@ -568,6 +576,7 @@ function go(screen, arg, push = true) {
   const tabs = !!me && TABS.has(screen);
   $("#tabbar").hidden = !tabs;
   document.body.classList.toggle("tabs", tabs);
+  tabScroll?.reset?.();
   document.querySelectorAll("#tabbar [data-tab]").forEach((t) => {
     if (screen === t.dataset.tab) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
   });
@@ -836,6 +845,29 @@ $("#tabbar").onclick = (e) => {
   // Atrás del sistema desde una sección regresa al Inicio (no sale de Cuadra).
   if (!armed) { history.pushState({ cuadra: 1 }, ""); armed = true; }
 };
+
+// Barra de abajo que se esconde al bajar (deja más espacio para leer) y vuelve sola:
+// al subir aunque sea un poco, al quedarte quieto un momento, cerca del principio o del final de la
+// página y en cuanto el teclado llega a ella. Nunca se esconde en pantallas cortas.
+const tabScroll = (() => {
+  const bar = $("#tabbar");
+  let lastY = scrollY, acc = 0, idle = null, ticking = false;
+  const show = () => { bar.classList.remove("tabbar--away"); acc = 0; };
+  const hide = () => { if (!bar.contains(document.activeElement)) bar.classList.add("tabbar--away"); };
+  const onScroll = () => {
+    ticking = false;
+    if (bar.hidden) return;
+    const y = Math.max(0, scrollY), dy = y - lastY; lastY = y;
+    const room = document.documentElement.scrollHeight - innerHeight;
+    clearTimeout(idle); idle = setTimeout(show, 1400);
+    if (room < 160 || y < 48 || y > room - 48) { show(); return; }
+    acc = Math.sign(dy) === Math.sign(acc) ? acc + dy : dy;
+    if (acc > 24) hide(); else if (acc < -12) show();
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  bar.addEventListener("focusin", show);
+  return { reset() { clearTimeout(idle); lastY = scrollY; show(); } };
+})();
 
 // ---------- perfil: cambios básicos de la cuenta ----------
 // Tu nombre, el de tu tienda (si eres el dueño) y tu NIP. El celular no se cambia aquí.
