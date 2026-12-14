@@ -9,6 +9,7 @@
 <title>Tu cobro · Cuadra</title>
 <link rel="icon" href="/logo.svg?v=id3" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/cuadra.css">
+<script src="/assets/motion.js"></script>
 <style>
 /* Cobro que recibe el cliente (identidad 2.0). Página pública de solo lectura: el cliente la abre desde
    el enlace de su mensaje. Dice a qué tienda le debe, cuánto, y si su solicitud sigue viva, ya se pagó
@@ -31,6 +32,13 @@ main{max-width:30rem;margin:0 auto;padding:20px 16px 32px;display:flex;flex-dire
 .steps li{margin:2px 0}
 .state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:22px 18px}
 .state .ico{width:56px;height:56px}
+/* Pagado: la palomita entra con resorte y el recibo se despliega como ticket. */
+.state.ok > .ico{animation:cuadra-pop .75s var(--spring) both}
+.state.ok h2{animation:cuadra-sube .55s var(--spring) .15s both}
+@keyframes cuadra-ticket{0%{clip-path:inset(0 0 100% 0);transform:translateY(-8px)}100%{clip-path:inset(0 0 0 0);transform:none}}
+.receipt{animation:cuadra-ticket .8s var(--spring) .3s both}
+.receipt-actions{animation:cuadra-sube .55s var(--spring) .6s both}
+@media (prefers-reduced-motion: reduce){.state.ok > .ico,.state.ok h2,.receipt,.receipt-actions{animation:none}}
 .state h2{margin:2px 0 0;font-size:26px;font-weight:800}
 .state p{margin:0;color:var(--ink-2)}
 .state.ok{color:var(--ok)}
@@ -165,6 +173,8 @@ async function load(first) {
     c = v;
     if (first || changed) {
       app.innerHTML = head(v) + body(v) + safe;
+      // Al ver su pago confirmado, un confeti breve (nada si el teléfono pide reducir el movimiento).
+      if (v.status === "paid") window.cuadraMotion?.confeti({ y: 0.35, n: 55 });
       wireReceipt(v);
       document.title = `Tu cobro de ${v.store} · Cuadra`;
     }

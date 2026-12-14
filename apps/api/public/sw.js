@@ -1,7 +1,8 @@
 // Service worker del portal (/login). Solo guarda la "cáscara" de la página para que abra rápido
 // y sin internet muestre el aviso de conexión. NUNCA guarda /api/*: saldos, cobros y pagos
 // siempre se piden en vivo al servidor.
-const CACHE = "cuadra-portal-v33";
+const CACHE = "cuadra-portal-v34";
+// v34: confeti al cobrar, botones que se hunden con resorte y recibo del cliente que se despliega.
 // v33: «Lo que Cuadra revisó» al confirmar, «¡Pagado!» con resorte y la lista de quién te debe se reacomoda deslizándose.
 // v32: la cifra de «Te deben» cuenta al entrar un pago, pasos con dirección y palomita que se dibuja.
 // v31: barra de abajo de vidrio claro que se esconde al bajar y vuelve al subir.
@@ -35,7 +36,7 @@ const CACHE = "cuadra-portal-v33";
 // v2: diseño nuevo. La hoja de estilos, las tipografías y los íconos también van en la cáscara.
 const SHELL = [
   "/login", "/logo.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
-  "/assets/cuadra.css", "/assets/icons.svg", "/assets/red.js",
+  "/assets/cuadra.css", "/assets/icons.svg", "/assets/red.js", "/assets/motion.js",
   "/assets/fonts/figtree-latin-wght-normal.woff2",
 ];
 

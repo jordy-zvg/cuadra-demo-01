@@ -15,6 +15,7 @@
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="stylesheet" href="/assets/cuadra.css">
 <script src="/assets/red.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 <style>
 /* Portal para el comercio. Pensado para personas con poca práctica con el celular:
    letra grande, botones grandes, una sola pregunta por pantalla y siempre un camino de regreso.
@@ -103,11 +104,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 /* Mosaicos: cuadro de 62 px con la palabra abajo, a 12 px de distancia entre sí. */
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:1.1rem}
 .tile{display:flex;flex-direction:column;align-items:center;gap:.4rem;min-width:0;padding:.2rem 0;border:0;background:none;color:var(--ink);font-weight:700;font-size:.8rem;line-height:1.15;text-align:center}
-.tile .sq{display:grid;place-items:center;width:3.1rem;height:3.1rem;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--card-line);color:var(--primary);box-shadow:var(--shadow-1);transition:transform .1s ease}
+.tile .sq{display:grid;place-items:center;width:3.1rem;height:3.1rem;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--card-line);color:var(--primary);box-shadow:var(--shadow-1);transition:transform .45s var(--spring)}
 .tile .sq .ico{width:1.5rem;height:1.5rem}
 .tile--sun .sq{background:var(--c-sun);border-color:var(--c-sun);color:var(--c-sun-ink)}
 .tile--out .sq{color:var(--out)}
-.tile:active .sq{transform:scale(.95)}
+.tile:active .sq{transform:scale(.9);transition-duration:.08s}
 @media (hover:hover) and (pointer:fine){.tile:hover .sq{border-color:var(--primary)}}
 /* «Cuadra sugiere»: una sola idea con su razón; nunca una ventana encima. */
 .suggest{margin-top:1.1rem;padding:.95rem 1rem 1rem;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--card-line);box-shadow:var(--shadow-1)}
@@ -185,7 +186,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .list{display:flex;flex-direction:column;gap:.7rem}
 .opt{display:flex;align-items:center;gap:.8rem;width:100%;min-height:3.8rem;padding:.7rem .8rem .7rem .75rem;border-radius:var(--r-lg);border:1px solid var(--card-line);background:var(--surface);box-shadow:var(--shadow-1);color:var(--ink);text-align:left;font-weight:600;font-size:1.05rem;line-height:1.25}
 @media (hover:hover) and (pointer:fine){.opt:hover{border-color:var(--primary)}}
-.opt:active{background:var(--glyph-bg)}
+.opt:active{background:var(--glyph-bg);transform:scale(.98);transition-duration:.08s}
+/* Los renglones que se tocan (clientes, opciones) regresan con resorte al soltarlos. */
+.opt{transition:transform .45s var(--spring),background-color .15s ease,border-color .15s ease}
 .opt .av{flex:none;width:2.7rem;height:2.7rem;border-radius:50%;background:var(--glyph-bg);color:var(--glyph);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-weight:700;font-size:.9rem;letter-spacing:.02em}
 .opt .av .ico{width:1.45rem;height:1.45rem}
 .opt .t{flex:1;min-width:0}
@@ -256,7 +259,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 @keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
 @media (prefers-reduced-motion: reduce){.paid-screen .ico{animation:none}}
 .qp-paid{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:1.4rem .5rem .6rem;color:var(--ok)}
-.qp-paid .ico{width:3.4rem;height:3.4rem}
+.qp-paid .ico{width:3.4rem;height:3.4rem;animation:cuadra-pop .75s var(--spring) both}
 .qp-paid b{font-family:var(--font-head);font-size:1.6rem;font-weight:800}
 .qp-paid span{color:var(--ink-2);font-size:.95rem}
 .qp-safe{display:flex;align-items:flex-start;justify-content:center;gap:.5rem;margin:1rem 0 0;color:var(--ink-2);font-size:.85rem;text-align:left}
@@ -487,7 +490,10 @@ body.celebra #app{background:transparent}
 .paid-acts .go{margin:0}
 body.celebra .reply{margin-top:.75rem}
 body.celebra :focus-visible{outline-color:var(--c-sun)}
-@media (prefers-reduced-motion: reduce){.paid-screen .paid-check,.paid-screen .paid-v{animation:none}.paid-screen .paid-check .chk path{animation:none;stroke-dashoffset:0}}
+@media (prefers-reduced-motion: reduce){
+  .paid-screen .paid-check,.paid-screen .paid-v,.qp-paid .ico{animation:none}.paid-screen .paid-check .chk path{animation:none;stroke-dashoffset:0}
+  .tile .sq,.opt{transition:none}.tile:active .sq,.opt:active{transform:none}
+}
 /* Lo que sale de tu dinero: ciruela, distinto del ámbar de lo que te deben. */
 .qp-exp{background:var(--c-sun-soft)}
 </style>
@@ -1580,6 +1586,9 @@ async function celebrate({ who, amount, extra = [] }) {
     <button class="go btn btn--ghost btn--block" type="button" id="again">${ic("payments")}Cobrarle a alguien más</button>
     </div>`;
   try { navigator.vibrate?.([80, 60, 160]); } catch {}
+  // El monto cuenta hasta su cifra y cae confeti (nada si el teléfono pide reducir el movimiento).
+  window.cuadraMotion?.contar(app.querySelector(".paid-v"), amount, mxn);
+  window.cuadraMotion?.confeti();
   $("#say").textContent = `Pagado. ${who} te pagó ${mxn(amount)}. ${rest}`;
   const sh = $("#share");
   if (sh) sh.onclick = () => navigator.share({ title: "Recibo de Cuadra", text: `Recibo de ${state?.merchant?.name || "la tienda"}: ${who} pagó ${mxn(amount)} por CoDi. ${rest}` }).catch(() => {});

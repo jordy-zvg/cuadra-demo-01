@@ -318,6 +318,19 @@ a{color:var(--link)}
 /* Lo que se debe, en ámbar (siempre junto a un texto que lo diga, nunca solo el color). */
 .money--debe{color:var(--warn)}
 
+/* ---------- Movimiento (dic-2026): resorte en lo que se toca y en lo que celebra ---------- */
+/* Curva de resorte: sube rápido, se pasa un poco y se asienta. Sin soporte de linear(), una curva con rebote. */
+:root{--spring:cubic-bezier(.34,1.56,.64,1)}
+@supports (animation-timing-function: linear(0, 1)){
+  :root{--spring:linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1)}
+}
+/* Al tocar, el botón se hunde rápido; al soltar, regresa con resorte. */
+.btn{transition:background-color .15s ease,border-color .15s ease,transform .45s var(--spring)}
+.btn:active{transform:scale(.96);transition-duration:.15s,.15s,.08s}
+@keyframes cuadra-pop{0%{transform:scale(.3);opacity:0}35%{opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes cuadra-sube{0%{transform:translateY(14px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes cuadra-anillo{0%{box-shadow:0 0 0 0 rgba(255,201,60,.55)}100%{box-shadow:0 0 0 26px rgba(255,201,60,0)}}
+
 @media (prefers-reduced-motion: reduce){
   .btn,.svc .ic-circle{transition:none}
   .btn:active,.svc:active .ic-circle{transform:none}
