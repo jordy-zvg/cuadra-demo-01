@@ -1,7 +1,8 @@
 // Service worker del portal (/login). Solo guarda la "cáscara" de la página para que abra rápido
 // y sin internet muestre el aviso de conexión. NUNCA guarda /api/*: saldos, cobros y pagos
 // siempre se piden en vivo al servidor.
-const CACHE = "cuadra-portal-v31";
+const CACHE = "cuadra-portal-v32";
+// v32: la cifra de «Te deben» cuenta al entrar un pago, pasos con dirección y palomita que se dibuja.
 // v31: barra de abajo de vidrio claro que se esconde al bajar y vuelve al subir.
 // v30: recorrido guiado y tanda en el Inicio de la tienda de prueba.
 // v29: sin el botón «Letra grande» (la letra ya es grande para todos).

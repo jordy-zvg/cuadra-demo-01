@@ -89,7 +89,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .owe-card .s{display:flex;align-items:center;gap:.35rem;font-size:.85rem;color:#DCE4FF;text-wrap:balance}
 .owe-card .s .ico{color:#DCE4FF}
 .owe-card .meter{height:12px;margin:.85rem 0 0;border-radius:999px;background:rgba(255,255,255,.2);overflow:hidden}
-.owe-card .meter i{display:block;height:100%;border-radius:inherit;background:var(--c-sun)}
+.owe-card .meter i{display:block;height:100%;border-radius:inherit;background:var(--c-sun);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){.owe-card .meter i{transition:none}}
 .owe-card .today{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:.75rem;padding:.55rem .8rem;border-radius:var(--r-md);background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);font-size:.88rem;font-weight:600}
 .owe-card .today span{display:flex;align-items:center;gap:.35rem}
 .owe-card .today b{font-family:var(--font-head);font-weight:900;font-size:1.15rem;color:var(--c-sun);white-space:nowrap}
@@ -451,6 +452,12 @@ body.celebra #app{background:transparent}
 .paid-screen{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.35rem;padding:1.4rem .5rem 1rem;margin:0;border-radius:0;background:none;color:#fff}
 .paid-screen .paid-check{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:var(--c-sun);color:var(--c-sun-ink);box-shadow:0 0 0 12px rgba(255,201,60,.18);animation:pop .45s ease-out}
 .paid-screen .paid-check .ico{width:60px;height:60px;animation:none}
+/* La palomita se dibuja sola después del círculo, y el monto late una vez. */
+.paid-screen .paid-check .chk{width:60px;height:60px}
+.paid-screen .paid-check .chk path{stroke-dasharray:1;stroke-dashoffset:1;animation:chk-draw .35s cubic-bezier(.3,.8,.3,1) .3s forwards}
+@keyframes chk-draw{to{stroke-dashoffset:0}}
+.paid-screen .paid-v{animation:amt-pulse .4s ease-out .6s 1}
+@keyframes amt-pulse{50%{transform:scale(1.06)}}
 .paid-screen h1{margin:.8rem 0 0;font-size:2.4rem;font-weight:900;color:#fff}
 .paid-screen .paid-v{font-family:var(--font-head);font-size:min(3.2rem,15vw);font-weight:900;line-height:1.05;color:#fff;letter-spacing:-.03em;overflow-wrap:anywhere}
 .paid-screen .paid-who{margin:.3rem 0 0;font-size:1.1rem;color:#fff;text-wrap:balance}
@@ -459,7 +466,7 @@ body.celebra #app{background:transparent}
 .paid-acts .go{margin:0}
 body.celebra .reply{margin-top:.75rem}
 body.celebra :focus-visible{outline-color:var(--c-sun)}
-@media (prefers-reduced-motion: reduce){.paid-screen .paid-check{animation:none}}
+@media (prefers-reduced-motion: reduce){.paid-screen .paid-check,.paid-screen .paid-v{animation:none}.paid-screen .paid-check .chk path{animation:none;stroke-dashoffset:0}}
 /* Lo que sale de tu dinero: ciruela, distinto del ámbar de lo que te deben. */
 .qp-exp{background:var(--c-sun-soft)}
 </style>
@@ -606,12 +613,25 @@ function go(screen, arg, push = true) {
   clearInterval(pollTimer); pollTimer = null;
   clearInterval(verifyTimer); verifyTimer = null;
   if (canSpeak) speechSynthesis.cancel();
+  // Entrada con dirección: «Siguiente» llega de la derecha, «Regresar» de la izquierda; secciones e Inicio
+  // solo aparecen. Redibujar la misma pantalla (un error, la respuesta que llega) no se mueve.
+  const dir = navDir; navDir = null;
+  const same = prevScreen === screen; prevScreen = screen;
   SCREENS[screen](arg);
   window.scrollTo(0, 0);
+  // Nunca se mueve una pantalla que ya trae un botón de «Sí» (confirmar debe estar quieto y en su lugar).
+  if (!same && !REDUCE.matches && app.animate && !app.querySelector(".btn--ok")) {
+    const dx = dir === "back" ? -24 : push ? 24 : 0;
+    try { app.getAnimations().forEach((a) => a.cancel()); } catch {}
+    app.animate([{ transform: `translateX(${dx}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: dx ? 260 : 200, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
   const h = app.querySelector("h1"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 let current = null;
-function back() { const p = history_.pop(); if (p) go(p.screen, p.arg && { ...p.arg, error: null }, false); else go("home", null, false); }
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)");
+let navDir = null, prevScreen = null;
+function back() { navDir = "back"; const p = history_.pop(); if (p) go(p.screen, p.arg && { ...p.arg, error: null }, false); else go("home", null, false); }
 function home() { history_.length = 0; go("home", null, false); }
 // En las secciones manda la barra de abajo; en los pasos, «Regresar» e «Inicio» abajo, al alcance del pulgar.
 const navHtml = (showBack = true) => me && TABS.has(current?.screen) ? "" : `<div class="nav">${showBack ? `<button class="btn btn--outline" type="button" data-nav="back">${ic("arrow_back")}Regresar</button>` : ""}${me ? `<button class="btn btn--outline" type="button" data-nav="home">${ic("home")}Inicio</button>` : ""}</div>`;
@@ -795,6 +815,25 @@ const tandaCard = (t) => {
   </section>`;
 };
 
+// Lo último que se pintó en «Te deben» / «Hoy cobraste»: si cambia (entró un pago), la cifra cuenta hacia
+// el valor nuevo en 0.4 s y la barra se llena. Con «reducir movimiento» se pinta directo.
+let homeShown = null;
+function countTo(el, from, to) {
+  if (!el || from === to || REDUCE.matches) return;
+  const paint = (v) => {
+    const t = mxn(BigInt(v));
+    if (el.dataset.cts === undefined) { el.textContent = t; return; }
+    const [p, c] = splitMxn(t); el.innerHTML = `${esc(p)}${c ? `<small>${esc(c)}</small>` : ""}`;
+  };
+  const t0 = performance.now(), D = 400;
+  const step = (t) => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    paint(k < 1 ? Math.round(from + (to - from) * e) : to);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  paint(from); requestAnimationFrame(step);
+}
 function renderHome(fresh) {
   const owes = state.customers.reduce((a, c) => a + BigInt(c.owes), 0n);
   // Quién debe, de más a menos. "Cobro enviado": tiene una solicitud CoDi viva (no vencida ni pagada).
@@ -828,7 +867,7 @@ function renderHome(fresh) {
     <div class="home-main">
     <section class="owe-card" aria-label="Te deben en total ${esc(mxn(owes))}">
       <div class="l">${ic("menu_book")}Te deben</div>
-      <div class="v money money--big">${esc(pesos)}${cts ? `<small>${esc(cts)}</small>` : ""}</div>
+      <div class="v money money--big" data-cts>${esc(pesos)}${cts ? `<small>${esc(cts)}</small>` : ""}</div>
       <div class="s">${debtors === 0 ? ic("check_circle") : ""}${esc(resumen)}</div>
       ${pct === null ? "" : `<div class="meter" role="img" aria-label="Hoy ya cobraste ${Math.round(pct)} de cada 100 pesos pendientes"><i style="width:${Math.max(4, Math.min(100, pct))}%"></i></div>`}
       <div class="today"><span>${ic("paid")}Hoy cobraste</span><b class="money">${esc(mxn(paidToday))}</b></div>
@@ -866,6 +905,20 @@ function renderHome(fresh) {
     <button class="go soft btn btn--outline btn--block" type="button" id="logout">${ic("logout")}Salir de mi cuenta</button>
     </div>
     </div>`;
+  // Si la cifra cambió desde la última vez que se pintó, cuenta hacia la nueva y la barra se llena.
+  const shown = { owes: Number(owes), paid: Number(paidN_), pct };
+  if (homeShown && !REDUCE.matches) {
+    countTo(app.querySelector(".owe-card .v"), homeShown.owes, shown.owes);
+    countTo(app.querySelector(".owe-card .today b"), homeShown.paid, shown.paid);
+    const bar = app.querySelector(".owe-card .meter i");
+    if (bar && homeShown.pct !== pct) {
+      bar.style.transition = "none";
+      bar.style.width = `${homeShown.pct === null ? 4 : Math.max(4, Math.min(100, homeShown.pct))}%`;
+      void bar.offsetWidth; bar.style.transition = "";
+      bar.style.width = `${Math.max(4, Math.min(100, pct))}%`;
+    }
+  }
+  homeShown = shown;
   if (sug) {
     $("#sug-yes").onclick = () => go("como", sug);
     $("#sug-no").onclick = () => { sugHidden.add(sug.id); renderHome(); };
@@ -1439,7 +1492,7 @@ async function celebrate({ who, amount, extra = [] }) {
   document.body.classList.add("celebra");
   app.innerHTML = `
     <section class="paid-screen" role="status">
-      <span class="paid-check">${ic("done")}</span>
+      <span class="paid-check"><svg class="chk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg></span>
       <h1>¡Pagado!</h1>
       <div class="paid-v money">${esc(mxn(amount))}</div>
       <p class="paid-who">${esc(who)} te pagó por CoDi. ${esc(rest)}</p>
@@ -1546,6 +1599,7 @@ function signedIn(account, phone) {
 // "Salir de mi cuenta": cierra la sesión y olvida la cuenta en este teléfono; se vuelve a entrar
 // desde el inicio (bienvenida). Si la sesión solo venció, signedOut() pide nada más el NIP.
 async function logout() {
+  homeShown = null;
   try { await fetch("/api/auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); } catch {}
   store.set("cuadra.cuenta", "");
   me = null; history_.length = 0;
