@@ -59,6 +59,17 @@ button.ghost{background:var(--surface-plain);border:1px solid var(--chip-line);f
 button.x{border-radius:8px;border:0}
 input,select{border-color:var(--line-strong)}
 .card,main{box-shadow:var(--shadow-1)}
+/* «Lo que Cuadra revisó»: letra de 16 px (no hereda el .muted de 13 px); estado con ícono + palabra + color. */
+.checks{margin:14px 0 4px;padding:12px;border-radius:12px;background:var(--surface-plain);border:1px solid var(--chip-line);font-size:16px;color:var(--ink)}
+.checks[hidden]{display:none}
+.checks h2{font-size:17px;margin:0 0 6px;color:var(--heading)}
+.checks ul{list-style:none;margin:0;padding:0}
+.checks li{display:flex;align-items:flex-start;gap:8px;padding:4px 0;font-size:16px;line-height:1.4}
+.checks li .ico{width:20px;height:20px;flex:none;margin-top:1px}
+.checks li b{font-weight:800}
+.checks .ck--ok .ico,.checks .ck--ok b{color:var(--ok)}
+.checks .ck--llave{color:var(--warn)}
+.checks .ck--fail{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -84,6 +95,7 @@ input,select{border-color:var(--line-strong)}
 
   <div id="review" hidden>
     <div class="what" id="summary"></div>
+    <div class="checks" id="checks" hidden></div>
     <p class="warn" id="warn" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-warning"/></svg><span>Ojo: esta instrucción vino de una foto, documento o mensaje reenviado. Revisa bien a quién y cuánto antes de aprobar.</span></p>
     <div class="activate" id="activate" hidden>
       <p><strong>Primero activa la aprobación en este dispositivo.</strong> Solo se hace una vez.</p>
@@ -194,6 +206,26 @@ function closedMsg(status, type) {
   return ["Esto ya no se puede aprobar.", false];
 }
 
+// Lo que Cuadra revisó antes de pedirte la llave: primero lo que pide tu llave, luego lo que está bien.
+// Las etiquetas son fijas (sin montos, CLABE ni nombres). Las que no se revisaron («skipped») no salen.
+const escH = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icoH = (n) => `<svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-${n}"/></svg>`;
+let lastChecks = null;
+function renderChecks(checks) {
+  lastChecks = Array.isArray(checks) ? checks : null;
+  const box = $("#checks");
+  const list = Array.isArray(checks) ? checks.filter((c) => c && typeof c.label === "string") : [];
+  const by = (st) => list.filter((c) => c.status === st);
+  const rows = [
+    ...by("fail").map((c) => `<li class="ck--fail">${icoH("block")}<span><b>No pasa:</b> ${escH(c.label)}</span></li>`),
+    ...by("key").map((c) => `<li class="ck--llave">${icoH("key")}<span><b>Esto pide tu llave:</b> ${escH(c.label)}</span></li>`),
+    ...by("approved").map((c) => `<li class="ck--ok">${icoH("verified_user")}<span><b>Aprobado con tu llave:</b> ${escH(c.label)}</span></li>`),
+    ...by("ok").map((c) => `<li class="ck--ok">${icoH("check_circle")}<span><b>Bien:</b> ${escH(c.label)}</span></li>`),
+  ];
+  box.innerHTML = rows.length ? `<h2>Lo que Cuadra revisó</h2><ul>${rows.join("")}</ul>` : "";
+  box.hidden = !rows.length;
+}
+
 async function showProposal(id) {
   const p = await api("/api/proposal/" + encodeURIComponent(id));
   kind = p.type;
@@ -202,6 +234,7 @@ async function showProposal(id) {
   $("#sign").textContent = ACTION[p.type] || "Aprobar";
   $("#summary").textContent = p.summary;
   $("#hash").textContent = p.hash;
+  renderChecks(p.checks);
   $("#review").hidden = false;
   approvable = ((p.type === "CreateMandate" || p.type === "CreateTanda") && p.status === "pending") || (p.type === "PayoutRequest" && p.status === "awaiting_passkey");
   $("#warn").hidden = !(approvable && p.provenance === "third_party_content");
@@ -233,6 +266,8 @@ $("#sign").onclick = async () => {
     let resp;
     try { resp = await startAuthentication({ optionsJSON: opts }); } catch (e) { throw new Error(deviceError(e, "aprobar")); }
     await api("/api/approve/verify", { proposal_id: proposalId, response: resp });
+    // Lo que pedía tu llave ya quedó aprobado (el botón ya no está, nada se mueve junto a él).
+    if (lastChecks) renderChecks(lastChecks.map((c) => (c.status === "key" ? { ...c, status: "approved" } : c)));
     approvable = false;
     $("#warn").hidden = true;
     say((DONE[kind] || "Listo.") + " Ya puedes volver al chat.", true);

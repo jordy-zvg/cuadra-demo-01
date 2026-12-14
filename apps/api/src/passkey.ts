@@ -21,6 +21,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Store, StoreRegistry } from "./stores.js";
+import { proposalChecks } from "./timeline.js";
 
 export interface PasskeyOpts {
   db: Db;
@@ -36,6 +37,7 @@ export interface PasskeyOpts {
 }
 
 const CHALLENGE_TTL_MS = 5 * 60_000;
+
 
 /** Lectura humana de lo que se firma: lo que ve el comercio debe ser lo que se hashea. */
 async function describe(db: Db, p: Proposal): Promise<string> {
@@ -207,9 +209,11 @@ export function registerPasskeyRoutes(app: FastifyInstance, o: PasskeyOpts): voi
   app.get("/api/proposal/:id", async (req, reply) => {
     const found = await loadProposal(String((req.params as { id: string }).id).slice(0, 64));
     if (!found) return reply.code(404).send({ error: "No encontramos esta operación. Revisa que el enlace esté completo." });
-    const { row } = found;
+    const { row, store } = found;
     const p = Proposal.parse(row.payload);
-    return { id: row.id, type: row.type, status: row.status, hash: row.proposalHash, provenance: row.provenance, summary: await describe(o.db, p), decision: row.decision };
+    // Enlace público: nunca la decisión cruda (trae saldos y topes). Solo lo que se revisó, en filas fijas.
+    const checks = proposalChecks(row.type, row.decision, store.service.outflowHours, row.status);
+    return { id: row.id, type: row.type, status: row.status, hash: row.proposalHash, provenance: row.provenance, summary: await describe(o.db, p), checks };
   });
 
   const ApproveBody = z.object({ proposal_id: z.string().min(1).max(64) });

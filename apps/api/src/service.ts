@@ -25,6 +25,8 @@ import {
   mxPeriodStart,
   n2bisStatus,
   type UdiMicro,
+  type Check,
+  reminderChecks,
 } from "@cuadra/core";
 import {
   type AssertionVerifier,
@@ -91,7 +93,7 @@ function ceilToMinute(d: Date): Date {
 
 /** Resultado de planReminder: qué se puede mandar hoy al cliente, o por qué no. */
 type ReminderPlan =
-  | { ok: true; name: string; mode: "new" | "resend"; amount: Centavos; phone: string | null; resendOf: string | null; resendNumber: number }
+  | { ok: true; name: string; mode: "new" | "resend"; amount: Centavos; phone: string | null; resendOf: string | null; resendNumber: number; checks: Check[] }
   | { ok: false; name: string; message: string; decision: Record<string, unknown> };
 
 export interface ServiceDeps {
@@ -138,6 +140,11 @@ export class CuadraService {
   /** Tienda a la que pertenece este servicio. */
   get merchantId(): string {
     return this.d.merchantId;
+  }
+
+  /** Horario de pagos sin passkey (R10) de esta tienda; undefined = 7 a 22. Solo para mostrar lo revisado. */
+  get outflowHours(): readonly [number, number] | undefined {
+    return this.d.outflowHours;
   }
 
   constructor(private readonly d: ServiceDeps) {
@@ -781,7 +788,7 @@ export class CuadraService {
     // Lo que el comercio confirmó (el fiado) ya implica avisar; se guarda el plan como en proposeReminder.
     const p = await this.newProposal({ type: "SendReminder", customer_id: customerId }, provenance);
     const planned: PlannedReminder = { mode: plan.mode, amount: plan.amount.toString(), at: this.d.now().toISOString() };
-    await setProposalStatus(this.d.db, p.id, "pending", { planned });
+    await setProposalStatus(this.d.db, p.id, "pending", { planned, checks: plan.checks });
     await this.sendReminder(p.id, customerId);
   }
 
@@ -804,7 +811,14 @@ export class CuadraService {
         ok: false,
         name: c.name,
         message: `${c.name} no te debe nada, así que no hay cobro que mandar. Si se llevó algo, dime “${c.name} se llevó $…”.`,
-        decision: { rules_failed: [{ rule_id: "P01", reason: "El cliente no tiene saldo pendiente." }] },
+        decision: {
+          rules_failed: [{ rule_id: "P01", reason: "El cliente no tiene saldo pendiente." }],
+          // Sin saldo no se revisa lo demás.
+          checks: reminderChecks(
+            { allow: false, rules_failed: [{ rule_id: "P01", reason: "El cliente no tiene saldo pendiente." }] },
+            { skipped: ["P02", "P03", "P04", "P05", "P06"] },
+          ),
+        },
       };
     }
     // Marca como vencidos los cobros que ya vencieron; uno vivo impide otra solicitud (pagaría doble).
@@ -841,7 +855,11 @@ export class CuadraService {
     // solicitud también es simulada: no sale nada real, así que basta con que el cliente tenga un celular
     // anotado. En vivo solo cuenta un celular real.
     const phone = (await customerPhone10(this.d.db, customerId)) ?? (this.d.gateway.simulated && c.phone ? "0000000000" : null);
-    if (policy.allow && !open) return { ok: true, name: c.name, mode: "new", amount: balance, phone, resendOf: null, resendNumber: 0 };
+    // Lo que Cuadra revisó (para mostrar al confirmar). P05 no aplica en una tienda simulada: se marca
+    // como no revisada en vez de "bien" (decisión 15-nov-2026).
+    const skipped = this.d.gateway.simulated ? ["P05"] : [];
+    const checks = reminderChecks(policy, { skipped });
+    if (policy.allow && !open) return { ok: true, name: c.name, mode: "new", amount: balance, phone, resendOf: null, resendNumber: 0, checks };
 
     const resendsOf = async (reminderId: string): Promise<number> => {
       const [{ n } = { n: 0 }] = await this.d.db
@@ -858,7 +876,8 @@ export class CuadraService {
     if (open) {
       // Con un cobro vivo no sale otro (ni QR): primero se paga o vence. Se dice qué sigue después.
       const openMsg = this.openChargeMessage(c.name, open, now);
-      const decision = { ...policy, open_charge: open.id };
+      // El cobro vivo no es una regla P: se agrega como fila para que nadie lea «todo bien» en algo que no se hizo.
+      const decision = { ...policy, open_charge: open.id, checks: [...checks, { rule_id: "COBRO_ABIERTO", label: "Sin otro cobro abierto", status: "fail" as const }] };
       if (open.channel === "codi_pn" && phone && !opts.scheduled) {
         if (policy.allow) return { ok: false, name: c.name, message: `${openMsg} Si no la paga, cuando venza puedes volver a cobrarle.`, decision };
         if (onlyP03 && lastReminder) {
@@ -879,6 +898,7 @@ export class CuadraService {
 
     let failed = policy.rules_failed;
     let resend: ReminderDecision | null = null;
+    let shownResend: ReminderDecision | null = null;
     if (!opts.scheduled && lastReminder && failed.some((f) => f.rule_id === "P03")) {
       const [lastCharge] = await this.d.db.select().from(schema.charges).where(delivered).orderBy(desc(schema.charges.createdAt)).limit(1);
       const n = await resendsOf(lastReminder.id);
@@ -887,18 +907,21 @@ export class CuadraService {
         resends_in_cycle: n,
       });
       if (resend.allow && phone) {
-        return { ok: true, name: c.name, mode: "resend", amount: balance, phone, resendOf: lastReminder.id, resendNumber: n + 1 };
+        return { ok: true, name: c.name, mode: "resend", amount: balance, phone, resendOf: lastReminder.id, resendNumber: n + 1, checks: reminderChecks(policy, { resend, skipped }) };
       }
       // Se explica por qué no se puede reenviar, sin repetir las reglas que ya fallaron.
       const extra = resend.rules_failed.filter((f) => f.rule_id === "P07" || f.rule_id === "P08");
       if (resend.allow && !phone) extra.push({ rule_id: "P07", reason: "No tiene un celular válido para CoDi." });
       failed = [...failed, ...extra];
+      // Lo que se muestra como revisado incluye esa falta de celular (P07).
+      if (resend.allow && !phone) shownResend = { allow: false, rules_failed: [...resend.rules_failed, ...extra] };
+      else shownResend = resend;
     }
     return {
       ok: false,
       name: c.name,
       message: `No mando el cobro a ${c.name}:\n• ${describe(failed).join("\n• ")}\nSi está en la tienda, cóbrale con “QR para ${c.name}”.`,
-      decision: { ...policy, ...(resend ? { resend } : {}) },
+      decision: { ...policy, ...(resend ? { resend } : {}), checks: shownResend ? reminderChecks(policy, { resend: shownResend, skipped }) : checks },
     };
   }
 
@@ -921,7 +944,7 @@ export class CuadraService {
     }
     // Lo que se le muestra al comercio es lo que se ejecuta: si al confirmar cambió, se vuelve a pedir.
     const planned: PlannedReminder = { mode: plan.mode, amount: plan.amount.toString(), at: this.d.now().toISOString() };
-    await setProposalStatus(this.d.db, p.id, "pending", { planned });
+    await setProposalStatus(this.d.db, p.id, "pending", { planned, checks: plan.checks });
     const amount = formatMXN(plan.amount);
     await this.say(
       "comercio",

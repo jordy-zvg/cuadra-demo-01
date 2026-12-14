@@ -20,6 +20,11 @@
    letra grande, botones grandes, una sola pregunta por pantalla y siempre un camino de regreso.
    Colores, letra y componentes base: /assets/cuadra.css (banda verde azulada, hoja blanca, círculos menta). */
 :root{--fs:20px;--gut:max(16px, calc(50% - 264px))}
+/* Resorte suave (rebota apenas, 2.8 %) para «¡Pagado!» y para reordenar la lista. Curva generada sin
+   conexión con spring() de Motion 15.0.2 (MIT, © Motion B.V.): bounce 0.25, visualDuration 0.35 s,
+   36 muestras en 0.4 s, el último rebote se apaga en los 100 ms finales para terminar en 1. Aquí solo
+   va el número: ningún código de Motion llega al navegador. */
+:root{--spring:linear(0, 0.013, 0.049, 0.101, 0.165, 0.235, 0.31, 0.385, 0.459, 0.53, 0.597, 0.66, 0.717, 0.768, 0.814, 0.854, 0.889, 0.919, 0.944, 0.965, 0.982, 0.995, 1.006, 1.014, 1.02, 1.024, 1.027, 1.028, 1.026, 1.022, 1.016, 1.011, 1.006, 1.003, 1.001, 1)}
 [hidden]{display:none!important}
 html{font-size:var(--fs);background:var(--bg)}
 body{font-size:1rem;line-height:1.45;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative;isolation:isolate}
@@ -145,7 +150,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .write .ex{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
 .write .ex{gap:.6rem}
 .write .ex button{font:inherit;font-size:.8rem;min-height:2.4rem;padding:.35rem .8rem;border-radius:999px;border:1px solid var(--card-line);background:var(--surface-plain);color:var(--ink)}
-.live-paid{display:flex;align-items:center;gap:.6rem;margin:0 0 .8rem;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ok-bg);color:var(--ok);font-weight:700;animation:pop .45s ease-out}
+.live-paid{display:flex;align-items:center;gap:.6rem;margin:0 0 .8rem;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ok-bg);color:var(--ok);font-weight:700;animation:spring-pop .4s ease-out}
+@supports (animation-timing-function:linear(0, 1)){.live-paid{animation-timing-function:var(--spring)}}
 .live-paid .ico{width:1.6rem;height:1.6rem;flex:none}
 @media (prefers-reduced-motion: reduce){.live-paid{animation:none}}
 .who-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 .6rem}
@@ -212,6 +218,19 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .reply .from{display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--ink-2);font-weight:700;margin-bottom:.45rem;white-space:normal}
 .reply .from img{width:1.5rem;height:1.5rem}
 .reply .go{white-space:normal;font-size:1.05rem;padding-left:.7em;padding-right:.7em}
+/* «Lo que Cuadra revisó»: va dentro de la tarjeta, entre el texto y los botones, desde el primer dibujo
+   (nunca se agrega después, para que «Sí» no se mueva). Estado con ícono + palabra + color. */
+.checks{white-space:normal;margin:.75rem 0 .2rem;padding:.6rem .8rem;border-radius:var(--r-md);background:var(--surface-plain);border:1px solid var(--card-line);color:var(--ink);font-size:max(16px,.9rem);line-height:1.3}
+.checks h2{margin:0 0 .25rem;font-family:var(--font-body);font-size:inherit;font-weight:800;color:var(--ink)}
+.checks .ck-g + .ck-g{margin-top:.35rem}
+.checks .ck-w{display:flex;align-items:center;gap:.4rem;margin:0;font-weight:800}
+.checks .ck-w .ico{width:1.2rem;height:1.2rem;flex:none}
+.checks ul{list-style:none;margin:.1rem 0 0;padding:0 0 0 1.6rem}
+.checks li{padding:.08rem 0}
+.checks .ck--ok .ck-w{color:var(--ok)}
+.checks .ck--key .ck-w{color:var(--warn)}
+.checks .ck--fail .ck-w{color:var(--bad)}
+.checks .ck--fail li{color:var(--bad);font-weight:600}
 .listen{margin-top:.9rem;min-height:2.8rem;font-size:.95rem;padding:.4em 1.1em}
 .qr{display:block;width:100%;max-width:300px;aspect-ratio:1;margin:14px auto 0;background:#fff;border-radius:var(--r-md);padding:10px}
 /* Cobro con QR (identidad 2.0): lo que ve el cliente en el celular del comercio. */
@@ -233,6 +252,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .paid-screen .paid-v{font-family:var(--font-head);font-size:min(3.2rem,13vw);overflow-wrap:anywhere;font-weight:800;line-height:1.05;color:var(--heading)}
 .paid-screen .paid-who{margin:.2rem 0 0;font-size:1.15rem;color:var(--ink)}
 .paid-screen .paid-sim{margin:.4rem 0 0;font-size:.85rem;color:var(--ink-2)}
+@keyframes spring-pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
 @media (prefers-reduced-motion: reduce){.paid-screen .ico{animation:none}}
 .qp-paid{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:1.4rem .5rem .6rem;color:var(--ok)}
@@ -450,7 +470,8 @@ body.celebra header.top{background:transparent;border-color:transparent;color:#f
 body.celebra header .who span{color:#DCE4FF}
 body.celebra #app{background:transparent}
 .paid-screen{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.35rem;padding:1.4rem .5rem 1rem;margin:0;border-radius:0;background:none;color:#fff}
-.paid-screen .paid-check{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:var(--c-sun);color:var(--c-sun-ink);box-shadow:0 0 0 12px rgba(255,201,60,.18);animation:pop .45s ease-out}
+.paid-screen .paid-check{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:var(--c-sun);color:var(--c-sun-ink);box-shadow:0 0 0 12px rgba(255,201,60,.18);animation:spring-pop .4s ease-out}
+@supports (animation-timing-function:linear(0, 1)){.paid-screen .paid-check{animation-timing-function:var(--spring)}}
 .paid-screen .paid-check .ico{width:60px;height:60px;animation:none}
 /* La palomita se dibuja sola después del círculo, y el monto late una vez. */
 .paid-screen .paid-check .chk{width:60px;height:60px}
@@ -834,7 +855,42 @@ function countTo(el, from, to) {
   };
   paint(from); requestAnimationFrame(step);
 }
+// Reordenar con resorte (FLIP): si al redibujar la misma pantalla cambia el orden de la lista (o entra o
+// sale alguien), cada fila se desliza de donde estaba a su lugar nuevo (0.35 s) y las nuevas aparecen. Las posiciones se miden
+// contra la lista, así que un aviso que entra arriba no mueve nada. Nunca con «reducir movimiento» ni
+// si en pantalla hay un botón de «Sí».
+const listPos = (sel, key) => {
+  const list = app.querySelector(sel); if (!list) return null;
+  const top = list.getBoundingClientRect().top, pos = new Map();
+  list.querySelectorAll(`[${key}]`).forEach((r) => pos.set(r.getAttribute(key), r.getBoundingClientRect().top - top));
+  return pos;
+};
+const springEase = () => {
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--spring").trim();
+  return v && CSS.supports?.("animation-timing-function", v) ? v : "cubic-bezier(.2,.8,.2,1)";
+};
+function flipList(sel, key, before) {
+  if (!before || REDUCE.matches || !app.animate || app.querySelector(".btn--ok")) return;
+  const after = listPos(sel, key); if (!after) return;
+  const was = [...before.keys()].filter((k) => after.has(k)), now = [...after.keys()].filter((k) => before.has(k));
+  const reordered = was.join("\n") !== now.join("\n");
+  const added = after.size !== now.length, gone = before.size !== was.length;
+  if (!reordered && !added && !gone) return;
+  const easing = springEase();
+  app.querySelector(sel).querySelectorAll(`[${key}]`).forEach((r) => {
+    const k = r.getAttribute(key);
+    if (!before.has(k)) { r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" }); return; }
+    const dy = before.get(k) - after.get(k);
+    if (Math.abs(dy) <= 0.5) return;
+    // La fila que sube pasa por encima de las que rebasa (si no, se esconde debajo y parece desaparecer).
+    if (dy > 0) { r.style.position = "relative"; r.style.zIndex = "1"; }
+    const a = r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 350, easing });
+    if (dy > 0) a.onfinish = a.oncancel = () => { r.style.zIndex = ""; r.style.position = ""; };
+  });
+}
 function renderHome(fresh) {
+  // Solo si ya se veía el Inicio (redibujo en la misma pantalla): al llegar desde otra hay «Cargando…».
+  const flipBefore = app.querySelector(".home-main") ? listPos(".home-main > .list", "data-cli") : null;
   const owes = state.customers.reduce((a, c) => a + BigInt(c.owes), 0n);
   // Quién debe, de más a menos. "Cobro enviado": tiene una solicitud CoDi viva (no vencida ni pagada).
   const openFor = new Set((state.charges || []).filter((ch) => ch.status === "open").map((ch) => ch.customer_id));
@@ -953,6 +1009,7 @@ function renderHome(fresh) {
   app.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
   // Tocar a un cliente de la lista lleva directo a cobrarle, igual que en "¿Quién me debe?".
   app.querySelectorAll("[data-cli]").forEach((b) => (b.onclick = () => go("como", state.customers.find((c) => c.id === b.dataset.cli))));
+  flipList(".home-main > .list", "data-cli", flipBefore);
   renderDebo();
   showInstall();
 }
@@ -1364,10 +1421,28 @@ async function send(text, provenance = "user_direct") {
     const before = lastId();
     await post("/api/chat", { text, provenance });
     const replies = await waitReply(before);
-    go("respuesta", { replies }, false);
+    const checks = await checksFor(replies);
+    go("respuesta", { replies, checks }, false);
   } catch (e) {
     if (!(e instanceof NeedLogin)) go("respuesta", { error: true }, false);
   }
+}
+
+/**
+ * Si la respuesta pide «Sí», trae lo que Cuadra revisó de esa operación (GET /api/proposal/:id).
+ * Espera como mucho 2.5 s; si falla o tarda, la pantalla sale igual sin ese bloque.
+ */
+async function checksFor(replies) {
+  const a = (replies || []).flatMap((m) => m.actions || []).find((x) => x.kind === "confirm" && x.proposal_id);
+  if (!a) return null;
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
+  try {
+    const r = await fetch("/api/proposal/" + encodeURIComponent(a.proposal_id), { cache: "no-store", signal: ctl?.signal });
+    if (!r.ok) return null;
+    const p = await r.json();
+    return Array.isArray(p?.checks) ? p.checks : null;
+  } catch { return null; } finally { if (timer) clearTimeout(timer); }
 }
 
 async function act(a) {
@@ -1514,7 +1589,43 @@ async function celebrate({ who, amount, extra = [] }) {
 // Quita los códigos de regla “(R05)”: sirven al equipo, no a quien usa el portal.
 const plain = (body) => String(body).replace(/\s*\(R\d{2}\)/g, "");
 
-SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
+// «Lo que Cuadra revisó»: lo que no pasó primero, luego lo que pide tu llave, luego lo que está bien.
+// Las filas «skipped» (no se llegó a revisar) no se muestran.
+const CHECK_ROW = {
+  fail: { icon: "block", word: "No pasa", order: 0 },
+  key: { icon: "key", word: "Pide tu llave", order: 1 },
+  approved: { icon: "verified_user", word: "Aprobado con tu llave", order: 2, cls: "ok" },
+  ok: { icon: "check_circle", word: "Bien", order: 3 },
+};
+const shownChecks = (checks) => (Array.isArray(checks) ? checks : [])
+  .filter((c) => c && CHECK_ROW[c.status])
+  .map((c, i) => ({ c, i })).sort((x, y) => CHECK_ROW[x.c.status].order - CHECK_ROW[y.c.status].order || x.i - y.i).map((x) => x.c);
+function checksHtml(list) {
+  if (!list.length) return "";
+  // Agrupado por estado: el encabezado de cada grupo lleva ícono + palabra + color; debajo, las etiquetas.
+  const groups = [];
+  for (const c of list) {
+    const g = groups[groups.length - 1];
+    if (g && g.status === c.status) g.items.push(c); else groups.push({ status: c.status, items: [c] });
+  }
+  return `<div class="checks"><h2>Lo que Cuadra revisó</h2>${groups.map((g) => {
+    const k = CHECK_ROW[g.status];
+    return `<div class="ck-g ck--${k.cls || g.status}"><p class="ck-w">${ic(k.icon)}${k.word}</p><ul>${g.items.map((c) => `<li>${esc(c.label)}</li>`).join("")}</ul></div>`;
+  }).join("")}</div>`;
+}
+/** Una frase corta para «Escuchar»: «Cuadra revisó 6 cosas y todas están bien». */
+function checksSpeech(list) {
+  if (!list.length) return "";
+  const n = list.length, fail = list.filter((c) => c.status === "fail").length, key = list.filter((c) => c.status === "key").length;
+  const cosas = n === 1 ? "1 cosa" : `${n} cosas`;
+  if (!fail && !key) return n === 1 ? `Cuadra revisó 1 cosa y está bien.` : `Cuadra revisó ${cosas} y todas están bien.`;
+  const parts = [];
+  if (fail) parts.push(fail === 1 ? "1 no pasa" : `${fail} no pasan`);
+  if (key) parts.push(key === 1 ? "1 pide tu llave" : `${key} piden tu llave`);
+  return `Cuadra revisó ${cosas}: ${parts.join(" y ")}.`;
+}
+
+SCREENS.respuesta = ({ pending, replies, error, done, cancelled, checks } = {}) => {
   if (pending) { app.innerHTML = `<div class="wait"><div class="spin"></div>Un momento, Cuadra está revisando…</div>${navHtml(false)}`; return; }
   if (error) {
     app.innerHTML = `<h1 class="t-bad">${ic("error")}Algo salió mal</h1><p class="lead">No pudimos confirmar tu mensaje. Antes de repetirlo, revisa tus avisos para no anotarlo dos veces.</p><button class="go btn btn--block" type="button" id="ver-avisos">${ic("notifications")}Ver mis avisos</button>${navHtml(false)}`;
@@ -1537,10 +1648,16 @@ SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
   const asksNow = replies.some((m) => (m.actions || []).some((a) => a.kind === "confirm" || a.kind === "cancel"));
   if (pago && !asksNow) { celebrate({ who: pago[1], amount: String(Math.round(Number(pago[2].replace(/,/g, "")) * 100)), extra: replies.filter((m) => !m.body.startsWith("💰")) }); return; }
   const actions = [];
+  // El bloque de revisiones va en la tarjeta que pide «Sí», una sola vez, en el mismo dibujo.
+  const ck = shownChecks(checks);
+  let ckPlaced = false;
   const cards = replies.map((m) => {
     const acts = (m.actions || []).map((a) => { actions.push(a); return actionHtml(a, actions.length - 1, m.body); }).join("");
-    return `<div class="reply card ${tone(m.body)}"><div class="from"><img src="/logo.svg" alt="">Cuadra dice:</div>${esc(plain(noEmoji(m.body)))}${acts ? `<div>${acts}</div>` : ""}</div>`;
+    const here = !ckPlaced && ck.length && (m.actions || []).some((a) => a.kind === "confirm");
+    if (here) ckPlaced = true;
+    return `<div class="reply card ${tone(m.body)}"><div class="from"><img src="/logo.svg" alt="">Cuadra dice:</div>${esc(plain(noEmoji(m.body)))}${here ? checksHtml(ck) : ""}${acts ? `<div>${acts}</div>` : ""}</div>`;
   }).join("");
+  const ckSay = ckPlaced ? checksSpeech(ck) : "";
   const asks = actions.some((a) => a.kind === "confirm");
   const tones = replies.map((m) => tone(m.body));
   const [kind, title] = asks ? ["ask", ic("help") + "Revisa y confirma"]
@@ -1556,8 +1673,10 @@ SCREENS.respuesta = ({ pending, replies, error, done, cancelled } = {}) => {
     ${canSpeak ? `<button class="listen btn btn--outline" type="button" id="listen">${ic("volume_up")}Escuchar</button>` : ""}
     ${asks ? "" : `<button class="go btn btn--block" type="button" data-nav="home" style="margin-top:20px">${ic("home")}Volver al inicio</button>`}`;
   app.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => { b.disabled = true; act(actions[Number(b.dataset.a)]); }));
-  const l = $("#listen"); if (l) l.onclick = () => speak(replies.map((m) => plain(m.body)).join(". "));
-  $("#say").textContent = replies.map((m) => plain(m.body)).join(". ");
+  const said = replies.map((m) => plain(m.body)).join(". ");
+  const spoken = ckSay ? said.replace(/\s*$/, "") + (/[.?!…]$/.test(said.trim()) ? " " : ". ") + ckSay : said;
+  const l = $("#listen"); if (l) l.onclick = () => speak(spoken);
+  $("#say").textContent = spoken;
 };
 
 // ---------- cuenta: entrar y registrarse ----------

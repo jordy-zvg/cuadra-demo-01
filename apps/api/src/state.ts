@@ -1,6 +1,7 @@
 import { type AccountCode, ACCOUNTS, checkBalance, mxPeriodStart, potCents } from "@cuadra/core";
 import { CHARGE_EXPIRY_GRACE_MS, type Db, bankSimBalance, inFlightCents, ledgerBalance, schema, tandaMembersOf, tandaRoundStatus } from "@cuadra/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { buildOperation } from "./timeline.js";
 
 const s = (v: bigint) => v.toString();
 
@@ -96,10 +97,45 @@ export async function panelState(db: Db, merchantId: string, opts: { gateway: st
 
   const t = (totals as unknown as { rows: Array<Record<string, unknown>> }).rows[0] ?? {};
   // Para las sugerencias del panel: el pago a proveedor solo se sugiere si la tienda tiene proveedores.
-  const payeeRows = await db.select({ id: schema.payees.id }).from(schema.payees).where(eq(schema.payees.merchantId, merchantId));
+  const payeeRows = await db.select({ id: schema.payees.id, alias: schema.payees.alias }).from(schema.payees).where(eq(schema.payees.merchantId, merchantId));
+
+  // Línea de tiempo: las últimas 8 operaciones (sin consultas), con su aprobación y su transferencia.
+  const recent = await db
+    .select()
+    .from(schema.proposals)
+    .where(and(eq(schema.proposals.merchantId, merchantId), ne(schema.proposals.type, "Query")))
+    .orderBy(desc(schema.proposals.createdAt), desc(schema.proposals.id))
+    .limit(8);
+  const recentIds = recent.map((p) => p.id);
+  const usedApprovals = recentIds.length
+    ? await db
+        .select({ proposalId: schema.approvals.proposalId, usedAt: schema.approvals.usedAt })
+        .from(schema.approvals)
+        .where(and(eq(schema.approvals.merchantId, merchantId), inArray(schema.approvals.proposalId, recentIds), isNotNull(schema.approvals.usedAt)))
+    : [];
+  const opTransfers = recentIds.length
+    ? await db
+        .select({
+          proposalId: schema.transfers.proposalId,
+          status: schema.transfers.status,
+          submittedAt: schema.transfers.submittedAt,
+          createdAt: schema.transfers.createdAt,
+          updatedAt: schema.transfers.updatedAt,
+        })
+        .from(schema.transfers)
+        .where(and(eq(schema.transfers.merchantId, merchantId), inArray(schema.transfers.proposalId, recentIds)))
+    : [];
+  const approvalBy = new Map(usedApprovals.map((a) => [a.proposalId, a]));
+  const transferBy = new Map(opTransfers.map((x) => [x.proposalId, x]));
+  const names = {
+    customers: new Map(customers.map((c) => [c.id, c.name])),
+    payees: new Map(payeeRows.map((p) => [p.id, p.alias])),
+  };
+  const operations = recent.map((p) => buildOperation(p, approvalBy.get(p.id) ?? null, transferBy.get(p.id) ?? null, names));
   return {
     merchant: { id: merchantId, name: merchant?.name },
     payees_count: payeeRows.length,
+    operations,
     gateway: opts.gateway,
     simulated: opts.simulated,
     risk: { kill_switch: risk?.killSwitch ?? false, frozen: risk?.reconciliationMismatch ?? false },

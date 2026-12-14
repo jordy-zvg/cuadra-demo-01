@@ -7,5 +7,7 @@ export * from "./mandates.js";
 export * from "./reminder-policy.js";
 export * from "./reconciliation.js";
 export * from "./guard/index.js";
+export * from "./guard/checks.js";
+export * from "./reminder-checks.js";
 export * from "./n2bis.js";
 export * from "./tanda.js";

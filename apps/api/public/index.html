@@ -113,6 +113,21 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .flash{animation:fl 1.2s ease-out}
 @keyframes fl{from{background:var(--ok-bg)}to{background:transparent}}
 @media (prefers-reduced-motion: reduce){.flash{animation:none}}
+/* Línea de tiempo: cada operación con sus pasos (ícono + palabra + hora + color). Letra de 16 px. */
+.tl{display:flex;flex-direction:column;gap:8px}
+.op{background:var(--surface-plain);border:1px solid var(--card-line);border-radius:12px;padding:9px 12px;font-size:16px}
+.op .hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.op .hd b{color:var(--heading)}
+.op .hd .who{color:var(--ink-2);min-width:0;overflow-wrap:anywhere}
+.op .hd .amt{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px}
+.steps li{display:inline-flex;align-items:center;gap:5px;font-size:16px;line-height:1.3}
+.steps li .ico{width:18px;height:18px;flex:none}
+.steps li time,.steps li .pend{color:var(--ink-2);font-variant-numeric:tabular-nums;font-size:16px}
+.steps .s-ok{color:var(--ok)} .steps .s-fail{color:var(--bad)} .steps .s-wait{color:var(--warn)}
+.steps li > span{color:var(--ink)}
+.steps .s-fail > span{color:var(--bad);font-weight:700}
+.steps li + li::before{content:"›";color:var(--ink-2);margin-right:4px;font-weight:700}
 /* Mientras llega el primer estado, una capa "Cargando…" tapa los paneles vacíos. */
 .boot{position:absolute;inset:0;z-index:5;background:var(--bg);border-radius:22px 22px 0 0;font-size:16px}
 /* Celular y pantallas angostas (al final para ganarle a las reglas base) */
@@ -189,6 +204,7 @@ button,.chip,select,a.btn{touch-action:manipulation}
         <div class="big bloq" id="b-bloq"><span class="l">Salidas bloqueadas</span><span class="v">—</span><span class="s">0 salidas indebidas</span></div>
       </div>
       <div class="status" id="status"></div>
+      <div class="sec" id="tl-sec" hidden><h3>Línea de tiempo <span class="muted">· últimas operaciones</span></h3><div class="tl" id="tl"></div></div>
       <div class="sec" id="tanda-sec" hidden><h3>Tanda sin pozo <span class="muted" id="tanda-sub"></span></h3><table id="tanda"></table><div id="tanda-acts"></div></div>
       <div class="sec"><h3>Clientes</h3><table id="cust"></table></div>
       <div class="sec"><h3>Cobros CoDi</h3><table id="chg"></table></div>
@@ -312,6 +328,29 @@ function renderChips(s) {
   $("#chips").dataset.sig = sig;
   $("#chips").innerHTML = list.map((t) => `<button class="chip" type="button">${esc(t)}</button>`).join("");
 }
+// Línea de tiempo (s.operations): se redibuja solo si cambió, para no mover lo que se está leyendo.
+const STEP_ICON = { ok: "check_circle", wait: "hourglass_empty", fail: "error" };
+const STEP_WORD = { ok: "", wait: "pendiente", fail: "" };
+const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Mexico_City" }); };
+function renderTimeline(ops) {
+  const sec = $("#tl-sec");
+  if (!Array.isArray(ops)) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const sig = JSON.stringify(ops);
+  const box = $("#tl");
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.innerHTML = ops.length ? ops.map((o) => {
+    const amt = o.amount != null && /^-?\d+$/.test(String(o.amount)) ? mxn(o.amount) : "";
+    const steps = (o.steps || []).map((st) => {
+      const k = STEP_ICON[st.state] ? st.state : "wait";
+      const t = st.at ? hhmm(st.at) : "";
+      const when = t ? `<time datetime="${esc(st.at)}">${esc(t)}</time>` : STEP_WORD[k] ? `<span class="pend">${STEP_WORD[k]}</span>` : "";
+      return `<li class="s-${k}">${ic(STEP_ICON[k])}<span>${esc(st.label)}</span>${when}</li>`;
+    }).join("");
+    return `<div class="op"><div class="hd"><b>${esc(o.label)}</b>${o.who ? `<span class="who">${esc(o.who)}</span>` : ""}${amt ? `<span class="amt">${amt}</span>` : ""}</div>${steps ? `<ol class="steps">${steps}</ol>` : ""}</div>`;
+  }).join("") : `<p class="muted">Todavía no hay operaciones. Escribe en el chat del comercio y aquí verás cada paso.</p>`;
+}
 function render(s) {
   const live = !s.simulated;
   $("#mode").className = "badge " + (live ? "live" : "sim");
@@ -358,6 +397,7 @@ function render(s) {
     r || pr ? (recOk ? `<span class="st ok">${ic("sync")}${pr ? `Conciliado con pey` : "Conciliado con la cuenta"}</span>` : `<span class="st bad">${ic("sync")}Diferencia contra la cuenta: salidas congeladas</span>`) : "",
     n2 ? `<span class="st ${n2.level === "ok" ? "" : "bad"}" title="${esc(n2.message)}">${ic("account_balance_wallet")}Tope Nivel 2 Bis: ${n2.pct}% del mes</span>` : "",
   ].join("");
+  renderTimeline(s.operations);
   const td = s.tanda;
   $("#tanda-sec").hidden = !td;
   if (td) {
