@@ -40,6 +40,38 @@ export function waitText(mins: number): string {
   return `${h} hora${h === 1 ? "" : "s"}`;
 }
 
+/**
+ * Cuentas de prueba para el jurado (15-dic-2026): celular y NIP públicos, publicados en la entrega.
+ * Cada una abre su propia tienda de ejemplo (simulada: nunca llega a pey en vivo ni manda mensajes) que
+ * se conserva entre visitas. Celulares ficticios que empiezan con 0. Como el NIP es público, un NIP
+ * equivocado no las bloquea (nadie puede dejar fuera al jurado) y su NIP y su nombre no se cambian.
+ * Solo valen mientras su tienda sea de ejemplo: si no, se tratan como cualquier cuenta.
+ */
+export const TEST_ACCOUNTS = [
+  { phone: "0000000001", name: "Jurado 1" },
+  { phone: "0000000002", name: "Jurado 2" },
+  { phone: "0000000003", name: "Jurado 3" },
+] as const;
+export const TEST_PIN = "2580";
+const TEST_PHONES: ReadonlySet<string> = new Set(TEST_ACCOUNTS.map((a) => a.phone));
+
+/** Crea las cuentas de prueba que falten (idempotente; se corre al arrancar). Devuelve cuántas creó. */
+export async function ensureTestAccounts(db: Db, now: Date): Promise<number> {
+  let created = 0;
+  for (const t of TEST_ACCOUNTS) {
+    const [exists] = await db.select({ id: schema.portalAccounts.id }).from(schema.portalAccounts).where(eq(schema.portalAccounts.phone, t.phone));
+    if (exists) continue;
+    const s = await createSampleStore(db, now);
+    // El dueño de la tienda lleva el mismo celular que la cuenta: así assignAccountStores la deja en su tienda.
+    await db.update(schema.merchantUsers).set({ phone: `+52${t.phone}` }).where(eq(schema.merchantUsers.id, s.ownerId));
+    await db.insert(schema.portalAccounts).values({
+      id: randomUUID(), merchantId: s.merchantId, name: t.name, phone: t.phone, pinHash: await hashPin(TEST_PIN), phoneVerifiedAt: now,
+    });
+    created++;
+  }
+  return created;
+}
+
 export interface AuthOpts {
   db: Db;
   /** Si existe, registrarse pide este código de la tienda (lo da el dueño). */
@@ -654,6 +686,12 @@ export class PortalAuth {
       if (!acc.pinHash) {
         return reply.code(409).send({ field: "phone", error: "Esa cuenta entra con Llave CDMX. Usa el botón “Entrar con Llave CDMX”." });
       }
+      // Cuenta de prueba del jurado: su NIP es público, así que un NIP equivocado no la bloquea.
+      if (TEST_PHONES.has(phone) && (await isSampleStore(acc.merchantId))) {
+        if (!(await verifyPin(b.data.pin, acc.pinHash))) return reply.code(401).send({ field: "pin", error: "NIP equivocado. El de la cuenta de prueba viene en las instrucciones." });
+        await this.startSession(reply, acc.id);
+        return { ok: true, account: { name: acc.name, phone_last4: acc.phone.slice(-4), verified: true } };
+      }
       const now = o.now();
       const lockMsg = (until: Date) => `Por seguridad, espera ${waitText(minsLeft(until, now))} y vuelve a intentar.`;
       // Tope por conexión: muchos NIP equivocados desde la misma IP (contra una o varias cuentas).
@@ -888,6 +926,8 @@ export class PortalAuth {
       return a;
     };
 
+    const isTestAccount = async (a: { phone: string; merchantId: string }) => TEST_PHONES.has(a.phone) && (await isSampleStore(a.merchantId));
+
     app.get("/api/auth/profile", async (req, reply) => {
       const a = await verifiedAccount(req, reply); if (!a) return reply;
       return { profile: await profileOf(a) };
@@ -898,6 +938,7 @@ export class PortalAuth {
       const a = await verifiedAccount(req, reply); if (!a) return reply;
       const b = ProfileBody.safeParse(json(req.body));
       if (!b.success || (b.data.name === undefined && b.data.store_name === undefined)) return reply.code(400).send({ error: "Faltan datos." });
+      if (await isTestAccount(a)) return reply.code(403).send({ error: "Es una cuenta de prueba: su nombre no se cambia." });
       const name = b.data.name === undefined ? undefined : cleanName(b.data.name);
       if (name === null) return reply.code(400).send({ field: "name", error: "Tu nombre debe tener de 2 a 60 letras." });
       const storeName = b.data.store_name === undefined ? undefined : cleanName(b.data.store_name);
@@ -916,6 +957,7 @@ export class PortalAuth {
       const a = await verifiedAccount(req, reply); if (!a) return reply;
       const b = PinBody.safeParse(json(req.body));
       if (!b.success) return reply.code(400).send({ error: "Faltan datos." });
+      if (await isTestAccount(a)) return reply.code(403).send({ field: "current", error: "Es una cuenta de prueba: su NIP no se cambia." });
       const t = schema.portalAccounts;
       const [acc] = await o.db.select().from(t).where(eq(t.id, a.id));
       if (!acc?.pinHash) return reply.code(409).send({ error: "Tu cuenta entra con Llave CDMX y no tiene NIP." });

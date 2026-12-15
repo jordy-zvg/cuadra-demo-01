@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { type ChargeGateway, PeyGateway, SimulatedGateway } from "./gateway.js";
 import { seedHistory } from "./seed-history.js";
 import { buildServer } from "./server.js";
+import { ensureTestAccounts } from "./auth.js";
 import { createStoreRegistry } from "./app.js";
 import { WhatsAppChannel } from "./whatsapp.js";
 import { AUTH_TEMPLATE, TEMPLATE_LANGUAGE } from "./whatsapp-templates.js";
@@ -128,6 +129,8 @@ async function main(): Promise<void> {
   await db.update(schema.merchants).set({ livePayments: !gateway.simulated }).where(eq(schema.merchants.id, demo.merchantId));
   const moved = await assignAccountStores(db, new Date());
   if (moved) log({ msg: "portal_accounts_moved_to_own_store", accounts: moved });
+  const testAccounts = await ensureTestAccounts(db, new Date());
+  if (testAccounts) log({ msg: "test_accounts_created", accounts: testAccounts });
   const registry = createStoreRegistry({
     db,
     liveGateway: gateway,

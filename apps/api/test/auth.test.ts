@@ -4,7 +4,7 @@ import { DEMO, debtsOfPhone, schema, seedDemo, verifyTandaIntegrity } from "@cua
 import { createTestDb } from "@cuadra/db/testing";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { SAMPLE_STORES_PER_IP_HOUR, cleanName, hashPin, isPublicPath, normalizeCurp, normalizePhone, pinProblem, readCookie, verifyPhoneByWhatsApp, verifyPin } from "../src/auth.js";
+import { SAMPLE_STORES_PER_IP_HOUR, TEST_ACCOUNTS, TEST_PIN, cleanName, ensureTestAccounts, hashPin, isPublicPath, normalizeCurp, normalizePhone, pinProblem, readCookie, verifyPhoneByWhatsApp, verifyPin } from "../src/auth.js";
 import { SimulatedGateway } from "../src/gateway.js";
 import { buildServer } from "../src/server.js";
 import { createStoreRegistry } from "../src/app.js";
@@ -1187,5 +1187,45 @@ describe("tienda de ejemplo (sin registro ni WhatsApp)", () => {
   it("se puede apagar (SAMPLE_STORE=off)", async () => {
     const a = await app({ sampleStore: false });
     expect((await demo(a.server)).statusCode).toBe(404);
+  });
+});
+
+describe("cuentas de prueba del jurado", () => {
+  const login = (s: Server, phone: string, pin: string) => s.inject({ method: "POST", url: "/api/auth/login", payload: { phone, pin } });
+
+  it("se crean una vez, cada una con su tienda de ejemplo, y entran con celular y NIP sin WhatsApp", async () => {
+    const a = await app({ verification: "whatsapp", sendCode: async () => { throw new Error("no debe mandarse nada"); } });
+    const now = new Date();
+    expect(await ensureTestAccounts(a.db, now)).toBe(TEST_ACCOUNTS.length);
+    expect(await ensureTestAccounts(a.db, now)).toBe(0);
+    const ids = new Set<string>();
+    for (const t of TEST_ACCOUNTS) {
+      const r = await login(a.server, t.phone, TEST_PIN);
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toMatchObject({ ok: true, account: { name: t.name, verified: true } });
+      const st = (await a.server.inject({ url: "/api/state", headers: { cookie: cookieOf(r) } })).json() as { simulated: boolean; merchant: { id: string }; customers: unknown[] };
+      expect(st.simulated).toBe(true);
+      expect(st.customers.length).toBe(3);
+      ids.add(st.merchant.id);
+      const [m] = await a.db.select().from(schema.merchants).where(eq(schema.merchants.id, st.merchant.id));
+      expect([m!.sample, m!.livePayments]).toEqual([true, false]);
+    }
+    expect(ids.size).toBe(TEST_ACCOUNTS.length);
+    // Al volver a arrancar, cada cuenta se queda en su tienda (el dueño lleva su mismo celular).
+    const { assignAccountStores } = await import("@cuadra/db");
+    expect(await assignAccountStores(a.db, now)).toBe(0);
+  });
+
+  it("un NIP equivocado no la bloquea, y su NIP y su nombre no se cambian", async () => {
+    const a = await app();
+    await ensureTestAccounts(a.db, new Date());
+    const phone = TEST_ACCOUNTS[0].phone;
+    for (let i = 0; i < 8; i++) expect((await login(a.server, phone, "1357")).statusCode).toBe(401);
+    const ok = await login(a.server, phone, TEST_PIN);
+    expect(ok.statusCode).toBe(200);
+    const cookie = cookieOf(ok);
+    expect((await a.server.inject({ method: "POST", url: "/api/auth/pin", headers: { cookie }, payload: { current: TEST_PIN, next: "1357" } })).statusCode).toBe(403);
+    expect((await a.server.inject({ method: "POST", url: "/api/auth/profile", headers: { cookie }, payload: { store_name: "Otra" } })).statusCode).toBe(403);
+    expect((await login(a.server, phone, TEST_PIN)).statusCode).toBe(200);
   });
 });
